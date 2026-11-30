@@ -1,0 +1,27 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+dist-api/
+.ruff_cache/
+build/
+.venv/
+__pycache__/
+.pytest_cache/
+.pio/
+*.pyc
+*.log
+*.sqlite*
+*.pem
+*.key
+*.p12
+certs/*
+!certs/README.md
+.DS_Store
+
+# Frontend browser test output
+playwright-report/
+test-results/
+output/playwright/
+.playwright-cli/

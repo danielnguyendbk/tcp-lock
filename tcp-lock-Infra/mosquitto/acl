@@ -1,0 +1,26 @@
+user backend
+topic read iot/v1/devices/+/heartbeat
+topic read iot/v1/devices/+/access/request
+topic read iot/v1/devices/+/door/state
+topic read iot/v1/devices/+/command/ack
+topic read iot/v1/devices/+/policy/ack
+topic read iot/v1/devices/+/events/sync
+topic read iot/v1/devices/+/clock/request
+topic write iot/v1/devices/+/access/response
+topic write iot/v1/devices/+/command
+topic write iot/v1/devices/+/policy/sync
+topic write iot/v1/devices/+/events/ack
+topic write iot/v1/devices/+/clock/response
+
+pattern write iot/v1/devices/%u/heartbeat
+pattern write iot/v1/devices/%u/access/request
+pattern write iot/v1/devices/%u/door/state
+pattern write iot/v1/devices/%u/command/ack
+pattern write iot/v1/devices/%u/policy/ack
+pattern write iot/v1/devices/%u/events/sync
+pattern write iot/v1/devices/%u/clock/request
+pattern read iot/v1/devices/%u/access/response
+pattern read iot/v1/devices/%u/command
+pattern read iot/v1/devices/%u/policy/sync
+pattern read iot/v1/devices/%u/events/ack
+pattern read iot/v1/devices/%u/clock/response

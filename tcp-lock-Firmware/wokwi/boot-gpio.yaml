@@ -1,0 +1,14 @@
+name: ESP32 virtual inputs stay locked before provisioning
+version: 1
+steps:
+  - wait-serial: 'ACTUATOR LOCKED'
+  - wait-serial: 'PROVISION_REQUIRED'
+  - set-control:
+      part-id: slot12
+      name: pressed
+      value: 1
+  - wait-serial: 'SCAN DENIED CLOCK_UNTRUSTED'
+  - set-control:
+      part-id: slot12
+      name: pressed
+      value: 0

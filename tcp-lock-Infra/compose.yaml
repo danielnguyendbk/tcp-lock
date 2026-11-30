@@ -1,0 +1,94 @@
+name: tcp-lock-local
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tcp_lock
+      POSTGRES_USER: tcp_lock
+      POSTGRES_PASSWORD: ${TCP_LOCK_DB_PASSWORD:?Set TCP_LOCK_DB_PASSWORD in the local .env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tcp_lock -d tcp_lock"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  postgres-test:
+    profiles: ["test"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tcp_lock_test
+      POSTGRES_USER: tcp_lock
+      POSTGRES_PASSWORD: ${TCP_LOCK_DB_PASSWORD:?Set TCP_LOCK_DB_PASSWORD in the local .env}
+    ports:
+      - "127.0.0.1:55434:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tcp_lock -d tcp_lock_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  mosquitto:
+    profiles: ["mqtt"]
+    image: eclipse-mosquitto:2.0.22
+    entrypoint: ["/bin/sh", "/etc/tcp-lock/start.sh"]
+    environment:
+      MQTT_DEVICE_ID: SIM-001
+      MQTT_BACKEND_PASSWORD: ${TCP_LOCK_MQTT_BACKEND_PASSWORD:-}
+      MQTT_DEVICE_PASSWORD: ${TCP_LOCK_MQTT_DEVICE_PASSWORD:-}
+    ports:
+      - "127.0.0.1:18884:1883"
+    volumes:
+      - ./mosquitto:/etc/tcp-lock:ro
+    tmpfs:
+      - /run/tcp-lock
+  mosquitto-test:
+    profiles: ["test"]
+    image: eclipse-mosquitto:2.0.22
+    entrypoint: ["/bin/sh", "/etc/tcp-lock/start.sh"]
+    environment:
+      MQTT_DEVICE_ID: SIM-TEST
+      MQTT_BACKEND_PASSWORD: ${TCP_LOCK_TEST_MQTT_BACKEND_PASSWORD:-}
+      MQTT_DEVICE_PASSWORD: ${TCP_LOCK_TEST_MQTT_DEVICE_PASSWORD:-}
+    ports:
+      - "127.0.0.1:18885:1883"
+    volumes:
+      - ./mosquitto:/etc/tcp-lock:ro
+    tmpfs:
+      - /run/tcp-lock
+  postgres-wokwi:
+    profiles: ["wokwi"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tcp_lock_wokwi
+      POSTGRES_USER: tcp_lock
+      POSTGRES_PASSWORD: ${TCP_LOCK_DB_PASSWORD:?Set TCP_LOCK_DB_PASSWORD in the local .env}
+    ports:
+      - "127.0.0.1:55436:5432"
+    volumes:
+      - pgdata-wokwi:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tcp_lock -d tcp_lock_wokwi"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  mosquitto-wokwi:
+    profiles: ["wokwi"]
+    image: eclipse-mosquitto:2.0.22
+    entrypoint: ["/bin/sh", "/etc/tcp-lock/start.sh"]
+    environment:
+      MQTT_DEVICE_ID: SIM-WOKWI
+      MQTT_BACKEND_PASSWORD: ${TCP_LOCK_WOKWI_MQTT_BACKEND_PASSWORD:-}
+      MQTT_DEVICE_PASSWORD: ${TCP_LOCK_WOKWI_MQTT_DEVICE_PASSWORD:-}
+    ports:
+      - "127.0.0.1:18886:1883"
+    volumes:
+      - ./mosquitto:/etc/tcp-lock:ro
+    tmpfs:
+      - /run/tcp-lock
+volumes:
+  pgdata:
+  pgdata-wokwi:

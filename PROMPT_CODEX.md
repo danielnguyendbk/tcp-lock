@@ -1,0 +1,6 @@
+# Prompt — paste into Codex
+Bạn là Senior Full-stack + IoT Engineer. Hãy đọc AGENTS.md, tài liệu nghiệp vụ DOCX gốc và toàn bộ các tài liệu hướng dẫn trong docs/. Đây là starter repo, chưa có app. Mục tiêu là Web App PWA mobile-first lấy cảm hứng TTLock, hỗ trợ desktop, Simulator First và Cloud Ready. Xem ảnh TTLock trong reference-gallery.html nếu mạng cho phép; nếu không dùng wireframe.html. Không copy thương hiệu hay đưa ảnh tham chiếu vào app thật.
+
+Bắt đầu M1 trong IMPLEMENTATION_PLAN.md ngay: tạo frontend React TypeScript Vite, layout mobile/desktop, design tokens và route. Tạo mock service có type rõ ràng, trạng thái pending/timeout/stale/denied, các màn hình chính và thao tác mẫu. Đừng giả vờ đã mở khóa vật lý. Tạo test UI, chạy lint/typecheck/build, cập nhật PROGRESS.md. Sau đó báo danh sách file thay đổi, kết quả test và cách chạy local. Không deploy hay mua cloud lúc này.
+
+Các milestone tiếp theo (M2–M7) lần lượt xây FastAPI/PostgreSQL, policy engine, MQTT + Python simulator, Wokwi, cloud staging, phần cứng thật. Giữ một MQTT contract chung; không để UI trực tiếp điều khiển broker. Khi hoàn thiện phải chạy đủ 13 kịch bản SC và kiểm thử các failure case; không được đánh dấu pass nếu chưa chạy. Không tự ý thêm tính năng ngoài UC-01 đến UC-19. Nếu cần chọn default kỹ thuật chưa có trong tài liệu, ghi vào DECISIONS.md và giải thích.

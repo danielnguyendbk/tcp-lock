@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "author": "TCP Lock",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo",
+      "top": 30,
+      "left": 235,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 146,
+      "left": 244,
+      "attrs": {
+        "volume": "0.3"
+      }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "reed",
+      "top": 235,
+      "left": -170,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "slot12",
+      "top": 2,
+      "left": -168,
+      "attrs": {
+        "color": "green",
+        "label": "Slot 12"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "slot13",
+      "top": 72,
+      "left": -168,
+      "attrs": {
+        "color": "blue",
+        "label": "Slot 13"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "unknown",
+      "top": 142,
+      "left": -168,
+      "attrs": {
+        "color": "red",
+        "label": "Unknown"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:18",
+      "servo:PWM",
+      "orange",
+      []
+    ],
+    [
+      "esp:5V",
+      "servo:V+",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "servo:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:26",
+      "buzzer:2",
+      "purple",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "buzzer:1",
+      "black",
+      []
+    ],
+    [
+      "esp:27",
+      "reed:2",
+      "yellow",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "reed:1",
+      "black",
+      []
+    ],
+    [
+      "esp:32",
+      "slot12:1.l",
+      "green",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "slot12:2.l",
+      "black",
+      []
+    ],
+    [
+      "esp:33",
+      "slot13:1.l",
+      "blue",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "slot13:2.l",
+      "black",
+      []
+    ],
+    [
+      "esp:25",
+      "unknown:1.l",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "unknown:2.l",
+      "black",
+      []
+    ],
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ]
+  ],
+  "serialMonitor": {
+    "display": "always",
+    "newline": "lf"
+  },
+  "dependencies": {}
+}
