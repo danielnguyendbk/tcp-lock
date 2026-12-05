@@ -1,8 +1,0 @@
-{
-  "flash_settings": { "flash_size": "4MB" },
-  "flash_files": {
-    "0x1000": "../.pio/build/wokwi-esp32/bootloader.bin",
-    "0x8000": "../.pio/build/wokwi-esp32/partitions.bin",
-    "0x30000": "../.pio/build/wokwi-esp32/firmware.bin"
-  }
-}

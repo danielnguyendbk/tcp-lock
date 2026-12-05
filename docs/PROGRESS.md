@@ -6,9 +6,9 @@
 - [x] M2 backend, PostgreSQL, xác thực và quản lý cấu hình
 - [x] M3 policy engine, quyền tạm thời, dual, phong tỏa và cảnh báo
 - [x] M4 Python Simulator, MQTT, WebSocket và đồng bộ ngoại tuyến
-- [ ] M5 Wokwi · Đã build ESP32 và kiểm chứng broker local. Chờ chạy Wokwi và nghiệm thu MQTT với servo.
+- [ ] M5 tích hợp firmware ESP32 Arduino · Sketch phần cứng đã được tổ chức lại; còn thiếu tích hợp với backend/MQTT và nghiệm thu trên thiết bị.
 - [ ] M6 cloud staging
-- [ ] M7 thiết bị thật
+- [ ] M7 nghiệm thu phần cứng thật
 
 ## M1 · 30/11/2026
 
@@ -26,7 +26,7 @@
 - **PASS** `npm.cmd audit --audit-level moderate` · npm báo 0 lỗ hổng.
 - **PASS** mở trực tiếp 15 route sau khi vào phiên mẫu. Chrome CDP trả về 0 lỗi installability trong profile tạm.
 - **Đã xem** ảnh trang tổng quan Chrome ở 1440×960 và 390×844 trong `output/playwright/`. Preview local tại `http://127.0.0.1:5173/`.
-- **Chưa chạy** cài PWA qua hộp thoại trên điện thoại thật, tích hợp FastAPI/PostgreSQL/MQTT, Python simulator, Wokwi, cloud, phần cứng và các phép đo NFR. Toàn bộ SC-01 đến SC-13 vẫn mang trạng thái NOT RUN cho nghiệm thu tích hợp trong [TEST_PLAN.md](TEST_PLAN.md).
+- **Chưa chạy** cài PWA qua hộp thoại trên điện thoại thật, tích hợp FastAPI/PostgreSQL/MQTT, Python simulator, cloud, phần cứng và các phép đo NFR. Toàn bộ SC-01 đến SC-13 vẫn mang trạng thái NOT RUN cho nghiệm thu tích hợp trong [TEST_PLAN.md](TEST_PLAN.md).
 
 ## M2 · 30/11/2026
 
@@ -74,9 +74,11 @@
 - **PASS** Ruff và `test-m4.ps1` · 19 test hồi quy backend, 2 test tích hợp thật với Mosquitto/PostgreSQL/Python Simulator riêng, 6 test fail-secure của simulator. Kịch bản MQTT kiểm tra 13 SC, bao gồm ngắt kết nối, giữ queue qua khởi động lại, mất ACK và đồng bộ không trùng. Broker từ chối anonymous và publish sai ACL.
 - **PASS** ESLint, typecheck, build demo/API, 10 test adapter, Chrome 4/4 demo và 2/2 API. Vite ghi một cảnh báo proxy WebSocket ECONNABORTED khi Chrome đóng kết nối trong test hồi quy. Các lượt kết nối và kịch bản Chrome vẫn đạt. Starlette TestClient còn cảnh báo deprecation của `httpx`.
 - **PASS** app local `http://127.0.0.1:5174/`, FastAPI 0.4.0, SIM-001 qua Mosquitto. Chrome nhận invalidation và ACK, chốt tự khóa lại, cảm biến vẫn CLOSED và nút mở bị khóa khi browser ngoại tuyến. Đã xem desktop 1440×960 và mobile 390×844 trong `output/playwright/m4-*.png`.
-- Mẫu loopback cuối ghi 0,071 s quét → quyết định, 0,454 s cảm biến → WS/API và 0,339 s nhấn gửi → ACK trên Chrome. [TEST_PLAN.md](TEST_PLAN.md) liệt kê kết quả từng SC ở mức Python. Wokwi, staging, phần cứng và phân bố độ trễ thuộc các mốc sau.
+- Mẫu loopback cuối ghi 0,071 s quét → quyết định, 0,454 s cảm biến → WS/API và 0,339 s nhấn gửi → ACK trên Chrome. [TEST_PLAN.md](TEST_PLAN.md) liệt kê kết quả từng SC ở mức Python. Arduino phần cứng, staging và phân bố độ trễ thuộc các mốc sau.
 
-## M5 · 30/11/2026
+## Lịch sử M5 · ESP-IDF/Wokwi · 30/11/2026
+
+> Lịch sử nhánh ESP-IDF/Wokwi, đã xóa khỏi repo ngày 06/12/2026 theo yêu cầu. Các kết quả bên dưới là ghi nhận lịch sử của nhánh mô phỏng, không xác nhận sketch Arduino hoặc phần cứng thật. Mã nguồn Wokwi và profile riêng không còn trong checkout hiện tại.
 
 - Thêm firmware ESP32 ESP-IDF và sơ đồ Wokwi có nút nhấn mô phỏng slot vân tay, reed switch, servo và buzzer. Firmware kiểm tra chữ ký và phiên MQTT, xác minh UTC trước khi xét hạn, lưu policy và hàng đợi có giới hạn trong NVS. Trạng thái servo và cảm biến cửa được ghi nhận riêng.
 - Profile Docker `wokwi` dùng PostgreSQL riêng trên `127.0.0.1:55436` và Mosquitto MQTT 5 trên `127.0.0.1:18886`, dùng credential, ACL và khóa HMAC riêng cho `SIM-WOKWI`. Dashboard chọn `DOOR-WOKWI` trên `127.0.0.1:5175`, proxy tới FastAPI `127.0.0.1:18082`. Firmware giao tiếp với broker local qua Wokwi Private IoT Gateway.
@@ -88,9 +90,17 @@
 - **PASS** `python -m app.mqtt.wokwi_probe` qua broker Wokwi local. Probe Python kiểm tra nonce và chữ ký thời gian, gửi heartbeat rồi xác minh policy có chữ ký từ backend. Ruff, 19 test backend, 2 test tích hợp Mosquitto/PostgreSQL và 6 test Python Simulator đều đạt khi chạy lại M4.
 - **PASS** Chạy lại `tcp-lock-Infra/scripts/test-m4.ps1` sau khi thêm hồi quy M5. Ruff đạt, 19 test backend, 3 test tích hợp MQTT/PostgreSQL và 6 test Python Simulator đều đạt. Ca mới xác minh challenge trước heartbeat, phản hồi ký khớp nonce/phiên có hạn tối đa 2 giây, không cập nhật trạng thái cửa. Broker test từ chối ghi challenge của thiết bị khác và ghi vào topic phản hồi. Starlette TestClient vẫn báo một cảnh báo deprecation của `httpx`.
 - **PASS** ESLint, TypeScript và build API. Chrome viewport 390×844 đăng nhập từ dashboard riêng, nhận `SIM-WOKWI` ngoại tuyến, thấy dữ liệu cũ và nút mở khóa bị vô hiệu hóa, rồi đăng xuất. Ảnh ở `output/playwright/m5-dashboard.png`.
-- **Chưa chạy** `wokwi-cli . --scenario wokwi/boot-gpio.yaml`. Bộ duyệt tự động chặn việc thực thi vì Wokwi CI có thể gửi firmware, ELF và cấu hình dự án ra dịch vụ bên thứ ba. Máy chưa cấu hình token Wokwi CI hoặc Private IoT Gateway. Nghiệm thu M5 vẫn cần quan sát ESP32 nhận policy, gửi ACK và điều khiển servo trong Wokwi qua gateway được phép. Xem [hướng dẫn firmware](../tcp-lock-Firmware/README.md).
+- **Chưa chạy** `wokwi-cli . --scenario wokwi/boot-gpio.yaml`. Bộ duyệt tự động chặn việc thực thi vì Wokwi CI có thể gửi firmware, ELF và cấu hình dự án ra dịch vụ bên thứ ba. Máy chưa cấu hình token Wokwi CI hoặc Private IoT Gateway. Nghiệm thu Wokwi chưa hoàn tất trước khi nhánh bị loại khỏi phạm vi.
+
+## M5 · Tích hợp ESP32 Arduino · đang chờ
+
+- Sketch chính nằm tại [`firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino`](../firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino). Sketch có cảm biến AS608, keypad, LCD, reed switch, servo và buzzer; hiện xử lý cục bộ, chưa có MQTT/API, policy từ backend hay log tập trung.
+- Chưa chạy build Arduino trong môi trường này. Chưa nghiệm thu enrollment và xác thực với cảm biến thật, hành vi servo/chốt, cảm biến cửa, mất điện/mạng, egress hoặc bất kỳ SC nào trên thiết bị thật.
+- Các kết quả SC-01–SC-13 trong [TEST_PLAN.md](TEST_PLAN.md) chỉ áp dụng cho Python Simulator/backend local. Tích hợp và nghiệm thu Arduino là công việc còn lại, không được tính là PASS.
 
 ## Kiểm chứng bổ sung trên Chrome · 30/11/2026
+
+> Các ảnh và kết quả dashboard `SIM-WOKWI` bên dưới là ghi nhận lịch sử của nhánh đã xóa, không phải kiểm thử firmware Arduino.
 
 - **PASS** Chrome mở cửa sổ thật trên dashboard chính, viewport 1280×800. Đăng nhập, xác nhận mở khóa `SIM-001`, nhận MQTT ACK và thấy chốt mở. Kiểm tra chốt tự khóa lại và cảm biến cửa vẫn `CLOSED`. Ảnh `output/playwright/chrome-m4-unlock-ack.png`.
 - **PASS** Chrome với viewport mobile 390×844 trên dashboard Wokwi. Cửa `SIM-WOKWI` hiển thị ngoại tuyến, gắn nhãn dữ liệu cũ và vô hiệu hóa mở khóa từ xa. Ảnh `output/playwright/chrome-m5-offline-mobile.png`.

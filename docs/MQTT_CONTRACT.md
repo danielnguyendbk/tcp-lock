@@ -1,4 +1,6 @@
-# Hợp đồng MQTT v1 · M4–M5
+# Hợp đồng MQTT v1 · Backend và Python Simulator
+
+> Hợp đồng này hiện được backend và Python Simulator sử dụng. Firmware ESP32 Arduino trong `firmware/esp32-arduino/` chưa triển khai MQTT; không xem các luồng dưới đây là đã chạy trên thiết bị thật.
 
 Prefix `iot/v1/devices/{device_id}/` dùng MQTT 5, JSON và QoS 1. Gói tin gồm `schema_version=1`, `device_id`, `connection_id` UUID của phiên MQTT và `timestamp` UTC. Thiết bị đổi connection ID mỗi lần kết nối. Backend đối chiếu topic, thiết bị đăng ký, phiên và timestamp. Broker yêu cầu credential riêng theo thiết bị, giới hạn topic bằng ACL và tắt retained message. Môi trường ngoài loopback yêu cầu cấu hình CA và TLS.
 
@@ -15,7 +17,7 @@ Prefix `iot/v1/devices/{device_id}/` dùng MQTT 5, JSON và QoS 1. Gói tin gồ
 | events/sync | Thiết bị → Backend | `events` tối đa 20 phần tử theo thứ tự hàng đợi |
 | events/ack | Backend → Thiết bị | `event_ids` các UUID đã commit |
 
-M5 bổ sung `clock/request` và `clock/response` trong cùng prefix. `clock/request` gửi `schema_version`, `device_id`, `connection_id` và một `nonce` UUID trước khi thiết bị có UTC. Broker xác thực thiết bị và backend trả envelope có UTC, cùng nonce và chữ ký HMAC. Gói này chỉ xác minh thời gian, không đổi trạng thái cửa. ESP32 chỉ tin phản hồi khớp nonce và phiên trong 2 giây, rồi dùng đồng hồ monotonic và chừa khoảng sai số khi xét hạn.
+Backend cũng hỗ trợ `clock/request` và `clock/response`, đã được kiểm tra trong test MQTT riêng. Request gửi `schema_version`, `device_id`, `connection_id` và một `nonce` UUID trước khi thiết bị có UTC. Backend trả envelope có UTC, nonce tương ứng và chữ ký HMAC. Gói này chỉ xác minh thời gian, không đổi trạng thái cửa. Python Simulator không dùng challenge này; sketch Arduino cũng chưa triển khai. Đây là giao thức có thể dùng khi tích hợp firmware sau này, chưa phải bằng chứng thiết bị đang đồng bộ thời gian theo cách này.
 
 Heartbeat mặc định mỗi 10 giây, stale sau 30 giây. Heartbeat mang quan sát cửa và chốt để phục hồi trạng thái nếu mất gói chuyển tiếp. Báo cáo `door/state` phát ngay khi trạng thái thay đổi. Cả hai kênh dùng timestamp để giữ quan sát mới nhất. ACK lệnh báo thực thi, còn trạng thái chốt và cảm biến lấy từ telemetry.
 

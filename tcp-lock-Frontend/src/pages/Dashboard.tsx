@@ -59,7 +59,7 @@ export function Dashboard({ data, service, now, detail = false, live = false, st
             <strong>{!door.actuator ? 'Chưa có trạng thái chốt' : !online ? 'Trạng thái cũ của chốt' : locked ? 'Chốt đang khóa' : 'Chốt đã mở khóa'}</strong>
             <p>{!online ? 'Cần kết nối thiết bị để gửi lệnh' : busy ? 'Chờ thiết bị phản hồi' : cooldown ? 'Thiết bị đang trong thời gian chờ bảo mật' : door.mode !== 'NORMAL' || door.dual ? 'Chính sách hiện tại chặn mở từ xa' : live && !door.policyVersion ? 'Chờ thiết bị xác nhận chính sách' : live && door.actuatorOk !== true ? 'Thiết bị báo lỗi chốt' : locked ? 'Chạm để yêu cầu mở khóa' : 'Chốt tự khóa lại sau 5 giây'}</p>
           </div>
-          <div className="lock-meta"><span>{door.deviceId}{door.virtual && (door.firmware?.startsWith('wokwi-esp32/') ? ' · Wokwi ESP32' : ' · Python Simulator')}</span><span>{door.lastSeen ? 'Heartbeat gần nhất · ' + clock.format(new Date(door.lastSeen)) + ' ICT' : 'Chưa nhận heartbeat'}</span></div>
+          <div className="lock-meta"><span>{door.deviceId}{door.virtual && ' · Python Simulator'}</span><span>{door.lastSeen ? 'Heartbeat gần nhất · ' + clock.format(new Date(door.lastSeen)) + ' ICT' : 'Chưa nhận heartbeat'}</span></div>
         </section>
         <CommandFeedback command={command} simulated={simulated} />
         {!online && door.lastSeen && <Notice>Dữ liệu cũ từ lần kết nối gần nhất.</Notice>}

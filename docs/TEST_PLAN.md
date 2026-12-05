@@ -1,6 +1,6 @@
 # Nghiệm thu TCP Lock
 
-Kết quả dưới đây là M4 với Python Simulator, Mosquitto 2.0.22 và PostgreSQL 17.11 trên loopback. Wokwi và thiết bị thật vẫn chờ nghiệm thu. Xem [PROGRESS.md](PROGRESS.md#m4--30112026) để biết lệnh và số test.
+Kết quả SC dưới đây là kiểm thử M4 với Python Simulator, Mosquitto 2.0.22 và PostgreSQL 17.11 trên loopback; không phải kết quả của phần cứng Arduino. Sketch Arduino chính nằm ở `../firmware/esp32-arduino/` nhưng chưa được tích hợp hoặc nghiệm thu trên thiết bị. Xem [PROGRESS.md](PROGRESS.md) để biết phạm vi.
 
 | SC | Kịch bản | Bằng chứng kiểm tra ở Python M4 | Kết quả |
 |---|---|---|---|
@@ -20,10 +20,17 @@ Kết quả dưới đây là M4 với Python Simulator, Mosquitto 2.0.22 và Po
 
 Các ca bổ sung đã chạy bao gồm timeout ACK, lệnh trùng, enrollment lỗi và slot trùng, MQTT từ chối anonymous và ghi ngoài ACL, WebSocket thiếu phiên hoặc sai origin, cache hết hạn/bị sửa, sai đồng hồ và queue đầy. Biên lịch, deny, user disabled và timeout dual được kiểm tra ở lớp policy. Cài đặt thiết bị, cảm biến sinh trắc học, buzzer vật lý, Wi-Fi thật và egress thuộc các mốc tích hợp phần cứng.
 
-Mẫu cuối trên loopback đo **0,071 giây** từ quét đến quyết định Python, **0,454 giây** từ báo cảm biến đến WebSocket/API và **0,339 giây** từ nhấn gửi lệnh đến khi Chrome thấy ACK. Đây là ba mẫu của ba phép đo riêng. Đo phân bố độ trễ trên Wokwi và thiết bị thật ở các mốc sau.
+Mẫu cuối trên loopback đo **0,071 giây** từ quét đến quyết định Python, **0,454 giây** từ báo cảm biến đến WebSocket/API và **0,339 giây** từ nhấn gửi lệnh đến khi Chrome thấy ACK. Đây là ba mẫu của ba phép đo riêng. Chúng không đại diện cho độ trễ của thiết bị Arduino.
 
-## M5 · Wokwi
+## Nghiệm thu firmware ESP32 Arduino · NOT RUN
 
-Build ESP32, đối chiếu layout flash, lint sơ đồ và kiểm thử policy trên host đã đạt. Probe Python qua broker riêng xác minh challenge thời gian và policy có chữ ký. Trong Chrome, dashboard nhận snapshot của `DOOR-WOKWI` ở trạng thái ngoại tuyến và vô hiệu hóa mở từ xa. Test `test_clock_challenge_before_heartbeat` chạy qua broker test và PostgreSQL, bao phủ payload sai định danh hoặc nonce, chữ ký, hạn phản hồi và snapshot giữ nguyên trước heartbeat. Test ACL xác minh thiết bị không có quyền ghi `clock/request` của thiết bị khác hoặc tự ghi `clock/response`.
+Sketch hiện có thao tác vân tay, keypad, reed switch, servo, LCD và buzzer cục bộ. Chưa có luồng tích hợp web/backend/MQTT. Các ca dưới đây đều cần chạy và ghi kết quả trên board, sensor và cơ cấu thực; chưa ca nào được xem là PASS từ kết quả Python Simulator.
 
-Chưa có kết quả chạy ESP32 trong Wokwi. Khi có quyền sử dụng dịch vụ Wokwi, kiểm tra boot khóa và từ chối quét trước provisioning bằng `wokwi/boot-gpio.yaml`. Qua Private IoT Gateway, kiểm tra heartbeat và policy ACK, quét slot hợp lệ/từ chối, servo mở rồi tự khóa, reed báo trạng thái độc lập, ACK mở khóa từ xa và đồng bộ queue sau mất mạng. Các kết quả SC ở trên được ghi theo Python Simulator. Xem [PROGRESS.md](PROGRESS.md#m5--30112026) để biết điều kiện chạy còn thiếu.
+| Hạng mục phần cứng | Trạng thái | Bằng chứng cần có |
+|---|---|---|
+| Build sketch với đúng board package và thư viện | NOT RUN | Lệnh build, phiên bản board package/thư viện và kết quả compile |
+| Nhận dạng và enrollment qua AS608 | NOT RUN | Đăng ký hai lần, nhận đúng ID, từ chối mẫu không khớp, kiểm tra mất nguồn |
+| Quyền và lịch truy cập | NOT IMPLEMENTED | Sketch chưa liên kết ID cảm biến với người dùng/quyền/lịch backend |
+| Servo, cảm biến cửa và tự khóa | NOT RUN | Thử cửa mở/đóng, không khóa khi cửa mở, tự khóa và kiểm tra cơ cấu thực |
+| Cảnh báo, log và đồng bộ web | NOT IMPLEMENTED | Sketch chưa gửi telemetry hoặc log tới backend |
+| Mất mạng/mất điện và egress | NOT RUN | Ghi kết quả trên phần cứng; lối thoát khẩn cấp phải độc lập với phần mềm |

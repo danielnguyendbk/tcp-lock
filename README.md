@@ -1,6 +1,6 @@
 # TCP Lock
 
-Web App tiếng Việt quản lý truy cập cửa. M1 cung cấp bản mô phỏng trong trình duyệt. M2 kết nối web với FastAPI và PostgreSQL. M3 thêm quyết định truy cập, quyền tạm thời, xác nhận hai người, phong tỏa và cảnh báo. M4 kết nối thiết bị ảo Python qua MQTT và cập nhật web qua WebSocket. M5 thêm firmware ESP32 và sơ đồ Wokwi cho cảm biến, servo và buzzer. Xem phạm vi kiểm chứng trong [PROGRESS.md](docs/PROGRESS.md).
+TCP Lock là đồ án kiểm soát cửa bằng vân tay, gồm web, backend, thiết bị ảo Python và firmware ESP32 Arduino. Web/API và Python Simulator đã có luồng MQTT; firmware Arduino hiện là chương trình độc lập tại `firmware/esp32-arduino/IoT_ESP32/` và chưa kết nối với backend. Xem trạng thái triển khai và kiểm chứng trong [PROGRESS.md](docs/PROGRESS.md).
 
 ## Chạy chế độ API trên Windows
 
@@ -14,9 +14,9 @@ npm.cmd run dev:api -- --port 5174
 
 Mở [http://127.0.0.1:5174](http://127.0.0.1:5174/) và đăng nhập bằng tài khoản quản trị đã tạo. Chế độ này lưu người dùng, quyền, lịch, chính sách và kiểm toán vào PostgreSQL. Mở **Bảo mật** để đổi chế độ hoặc bật xác nhận hai người. **Quyền tạm thời** yêu cầu người dùng có ID vân tay liên kết với thiết bị. Khi chạy [Python Simulator](tcp-lock-Simulator/README.md), dashboard hiển thị heartbeat, cảm biến, chốt và ACK qua MQTT. Mở **Vân tay** để gán ID vị trí mẫu, sau đó thử quét từ console simulator.
 
-## Chạy hồ sơ Wokwi trên Windows
+## Firmware ESP32 Arduino
 
-[Hướng dẫn firmware](tcp-lock-Firmware/README.md) có lệnh build ESP32 và khởi động Mosquitto, PostgreSQL, FastAPI và [dashboard Wokwi local](http://127.0.0.1:5175/) với dữ liệu riêng. Dashboard hiển thị ngoại tuyến cho đến khi thiết bị gửi heartbeat. Xem [PROGRESS.md](docs/PROGRESS.md) để biết tình trạng nghiệm thu Wokwi.
+Firmware phần cứng chính, sơ đồ chân, thư viện và trạng thái kiểm thử nằm trong [firmware README](firmware/esp32-arduino/README.md). Firmware này hiện điều khiển cảm biến vân tay, servo, reed switch, keypad, LCD và buzzer cục bộ; chưa nhận policy, gửi telemetry hoặc log lên web.
 
 ## Chạy M1 trên Windows
 
@@ -38,7 +38,7 @@ Dùng `npm.cmd run dev` khi phát triển. Lệnh kiểm tra và kết quả the
 - `tcp-lock-Frontend/` chứa React, TypeScript, Vite, adapter mô phỏng và adapter API.
 - `tcp-lock-Backend/` chứa FastAPI, SQLAlchemy, migration Alembic và API tests với PostgreSQL.
 - `tcp-lock-Simulator/` chứa thiết bị ảo Python qua MQTT, cache và hàng đợi SQLite.
-- `tcp-lock-Firmware/` chứa firmware ESP32, [cách build và chạy Wokwi](tcp-lock-Firmware/README.md).
+- `firmware/esp32-arduino/` chứa sketch Arduino dùng cho phần cứng chính và hướng dẫn đấu nối.
 - `tcp-lock-Infra/` chứa Docker Compose cho PostgreSQL và Mosquitto, với môi trường test riêng.
 - `docs/` chứa đặc tả nghiệp vụ gốc, kế hoạch, hợp đồng MQTT và tiêu chí nghiệm thu.
 - `.claude/`, `AGENTS.md` và `CLAUDE.md` chứa hướng dẫn phát triển. `certs/` dành cho chứng chỉ local.

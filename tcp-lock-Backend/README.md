@@ -35,9 +35,9 @@ CLI yêu cầu mật khẩu qua prompt ẩn và giữ nguyên tài khoản đã 
 - `PolicyService` nhận sự kiện từ lớp ứng dụng tin cậy trong một transaction PostgreSQL. Truyền thời điểm có múi giờ và ID yêu cầu ổn định. Lớp gọi phải commit trước khi gửi quyết định. Tạo hàng `DoorSecurity` khi thêm cửa. Các khóa hàng giữ thứ tự cửa rồi người dùng. Lớp ghi mapping thiết bị sẽ dùng cùng thứ tự.
 - Bộ xử lý nền ghi timeout dual và cảnh báo mở lâu từ dữ liệu đã commit. Bridge M4 nhận sự kiện thiết bị qua MQTT và phát phản hồi có hạn sau khi commit. Chính sách M3 chưa có nhóm được miễn LOCKDOWN. Xem [quy tắc và ngưỡng M3](../docs/DECISIONS.md#m3).
 
-## Thiết bị và realtime M4
+## Python Simulator và realtime M4
 
-- `POST /api/doors/{door_id}/commands/unlock` nhận `requestId`. `POST /api/doors/{door_id}/commands/enroll` nhận thêm `userId` và `fingerprintId`. Theo dõi ACK, từ chối và timeout qua snapshot. Cửa và chốt cập nhật từ báo cáo thiết bị.
+- `POST /api/doors/{door_id}/commands/unlock` nhận `requestId`. `POST /api/doors/{door_id}/commands/enroll` nhận thêm `userId` và `fingerprintId`. Các lệnh này hiện dành cho Python Simulator qua MQTT; sketch Arduino chưa nhận lệnh từ backend. Theo dõi ACK, từ chối và timeout qua snapshot. Cửa và chốt cập nhật từ báo cáo thiết bị.
 - `/api/ws` xác thực cookie và kiểm tra origin. Server báo invalidation sau commit, web tải snapshot qua REST `no-store`.
 - Khởi động [Python Simulator](../tcp-lock-Simulator/README.md) để SIM-001 gửi telemetry. Đọc [hợp đồng MQTT](../docs/MQTT_CONTRACT.md) để xem payload và ranh giới đồng bộ. Khởi động với `local-env.ps1` khi chỉ cần API cấu hình và giữ MQTT tắt.
 

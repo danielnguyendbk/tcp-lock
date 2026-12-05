@@ -1,5 +1,5 @@
 # Proposed decisions (reviewable)
-- D01: React/Vite PWA, FastAPI, PostgreSQL, MQTT Mosquitto, Python Paho, PlatformIO C++/Wokwi. No native mobile app.
+- D01: React/Vite PWA, FastAPI, PostgreSQL, MQTT Mosquitto, Python Paho và ESP32 Arduino cho thiết bị chính. No native mobile app.
 - D02: UI inspired by TTLock; independent brand and no TTLock integration.
 - D03: Simulator before hardware; initial single door, multi-door schema.
 - D04: Proposed demo settings: auto-lock 5 s, failed 3 in 60 s, cooldown 30 s, dual approval 30 s, heartbeat interval 10 s / stale 30 s, door-left-open 20 s, offline cache TTL 1 h. First four are examples from source; heartbeat, door timeout and cache TTL are newly proposed and configurable. Confirm during implementation. Risk scoring weights and thresholds TBD; document rules before testing.
@@ -29,8 +29,10 @@
 - D20: Cache TTL is 120 s for the initial demo, replacing the 1 h proposal in D04. Refresh on heartbeat; the observed revocation limit while online is the delivery of a newer policy. Offline revocation cannot reach the device until it reconnects or its valid lease expires. Offline decisions are limited to NORMAL without dual, with clock trust established by a fresh signed policy in the current process. Recent offline denials with valid IDs and scoped mapping feed the same risk window.
 - D21: SQLite keeps a FIFO for up to 500 access events and receipts for in-flight commands. Persist an access event before offline actuation. Full queues reject new access attempts. Sync in batches of 20 and remove records after backend commit ACK. Emulator telemetry after reconnect reports the current reed/actuator observations. RTC validation, flash behavior and physical egress are hardware acceptance items.
 
-## M5
+## M5 · Lịch sử nhánh ESP-IDF/Wokwi đã loại bỏ
 - D22: Use ESP-IDF ESP-MQTT and a signed, session-bound time challenge over the isolated broker. The virtual ESP32 uses round-trip uncertainty when checking grant, command and policy expiries. No credible timestamp means a fail-closed denial reported over serial.
 - D23: SIM-WOKWI and DOOR-WOKWI use a separate broker and PostgreSQL profile, both bound to loopback. Provision credentials at runtime in the local Wokwi serial monitor. This firmware is scoped to the Private Gateway through host.wokwi.internal. The Wokwi NVS queue is capped at 50 events and MQTT payloads at 16 KiB.
 - D24: The schematic models a reed switch with a slide switch, a PWM servo, a buzzer and three scan buttons. Enrollment uses virtual slot IDs. The ESP32 firmware, bootloader and partition table are loaded together. On Windows, PlatformIO builds in a no-space staging directory and copies artifacts back to the workspace.
+
+- D25 · 2026-12-06: Theo yêu cầu nhóm, xóa firmware ESP-IDF/Wokwi và các profile/probe Wokwi chuyên biệt. Giữ sketch Arduino tại `firmware/esp32-arduino/` làm firmware phần cứng chính. D22–D24 chỉ còn là lịch sử thiết kế Wokwi, không phải hướng dẫn triển khai hiện hành. Python Simulator vẫn là thiết bị duy nhất hiện kết nối MQTT với backend; không tuyên bố sketch Arduino đã tích hợp hoặc nghiệm thu.
 

@@ -322,7 +322,7 @@ def read_snapshot(request: Request, db: Db, admin: CurrentAdmin, door_id: str = 
             "online": online,
             "firmware": device.firmware,
             "policyVersion": device.applied_policy_version or None,
-            "virtual": bool(device.firmware and device.firmware.startswith(("python-sim/", "wokwi-esp32/"))),
+            "virtual": bool(device.firmware and device.firmware.startswith("python-sim/")),
             "sensorOk": device.sensor_ok,
             "actuatorOk": device.actuator_ok,
             "mode": policy["security"]["mode"],
