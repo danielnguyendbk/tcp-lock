@@ -57,7 +57,7 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
   const { door, people } = data
   const name = (id: string) => people.find(person => person.id === id)?.name ?? id
   const peopleWithAccess = people.filter(person => data.permissions.some(item => item.userId === person.id && item.allow))
-  const pendingEnroll = data.enrollment?.status === 'PENDING'
+  const pendingEnroll = data.enrollment?.status === 'PENDING' || data.enrollment?.status === 'ACCEPTED'
   const deviceOnline = door.online && browserOnline && !data.stale
   const selectedSchedule = data.schedules.find(item => simulator ? item.userId === scheduledUser : item.id === scheduleId)
 

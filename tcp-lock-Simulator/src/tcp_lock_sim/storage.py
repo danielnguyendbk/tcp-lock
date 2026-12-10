@@ -14,6 +14,8 @@ class Storage:
             CREATE TABLE IF NOT EXISTS cache (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS pending (id TEXT UNIQUE NOT NULL, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS processed (id TEXT PRIMARY KEY, until REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS enrollment (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS sensor_slots (slot INTEGER PRIMARY KEY);
         """)
 
     def cache(self):
@@ -56,6 +58,26 @@ class Storage:
             self.db.execute("DELETE FROM processed WHERE until <= ?", (now,))
             result = self.db.execute("INSERT OR IGNORE INTO processed VALUES (?, ?)", (id_, expires_at))
             return result.rowcount == 1
+
+    def enrollment(self):
+        row = self.db.execute("SELECT body FROM enrollment WHERE id=1").fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_enrollment(self, body, *, save_template=False):
+        with self.db:
+            if save_template:
+                self.db.execute("INSERT INTO sensor_slots VALUES (?)", (body["enrollment"]["fingerprint_id"],))
+            self.db.execute(
+                "INSERT INTO enrollment VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET body=excluded.body",
+                (json.dumps(body),),
+            )
+
+    def slot_occupied(self, slot):
+        return self.db.execute("SELECT 1 FROM sensor_slots WHERE slot=?", (slot,)).fetchone() is not None
+
+    def clear_enrollment(self):
+        with self.db:
+            self.db.execute("DELETE FROM enrollment WHERE id=1")
 
     def close(self):
         self.db.close()

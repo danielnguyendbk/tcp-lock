@@ -20,7 +20,7 @@ from app.models.mqtt import DeviceCommand
 from app.models.policy import DualSession
 from app.models.schema import AccessLog, AuditLog, Device, Fingerprint, Person
 from app.mqtt.cache import make_policy
-from app.mqtt.commands import CommandAck, expire_commands, is_online, receive_ack
+from app.mqtt.commands import CommandAck, expire_commands, is_online, receive_ack, reconcile_enrollment
 from app.mqtt.wire import (
     MAX_PACKET,
     MAX_SLOT,
@@ -283,6 +283,15 @@ class Bridge:
                     device.actuator, device.actuator_at = packet.actuator, packet.timestamp
                 return None, True
             if isinstance(packet, CommandAck):
+                if packet.enrollment is not None:
+                    recorded, changed = reconcile_enrollment(db, device, packet, now)
+                    if recorded:
+                        return ("enrollment/ack", envelope(
+                            device.id, packet.connection_id,
+                            command_id=str(packet.command_id),
+                            original_connection_id=str(packet.enrollment.original_connection_id),
+                        ), 5), changed
+                    return None, False
                 return None, receive_ack(db, device, packet, now)
             if isinstance(packet, PolicyAck):
                 if (
@@ -418,7 +427,10 @@ class Bridge:
         client.on_publish = on_publish
         client.connect_timeout = 1.0
         try:
-            client.connect(self.settings.host, self.settings.port, keepalive=10, clean_start=True)
+            # The local TLS listener binds IPv4. Keep "localhost" for SAN verification
+            # while avoiding a Windows IPv6 connection timeout in the short publish window.
+            bind = "127.0.0.1" if self.settings.host == "localhost" else ""
+            client.connect(self.settings.host, self.settings.port, keepalive=10, clean_start=True, bind_address=bind)
             while connected is None and monotonic() < deadline:
                 if client.loop(timeout=0.1) != mqtt.MQTT_ERR_SUCCESS:
                     return False
@@ -435,6 +447,8 @@ class Bridge:
                 fingerprint_id=command.fingerprint_id,
                 expires_at=command.expires_at.isoformat(),
             )
+            if command.kind == "ENROLL":
+                body.update(user_id=str(command.user_id), complete_by=command.enrollment_deadline.isoformat())
             published = client.publish(
                 self.topic("command"), canonical(body), qos=1, retain=False, properties=properties
             )
@@ -443,6 +457,8 @@ class Bridge:
             while accepted is None and monotonic() < deadline:
                 if client.loop(timeout=0.1) != mqtt.MQTT_ERR_SUCCESS:
                     return False
+            if accepted is not True:
+                logger.warning("Broker did not confirm command publication: %s", command.id)
             return accepted is True
         except OSError:
             return False

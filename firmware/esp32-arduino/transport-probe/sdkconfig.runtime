@@ -1,0 +1,2 @@
+# Lab build candidate. Keep the default 1 MiB factory app and 2 MiB flash setting.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y

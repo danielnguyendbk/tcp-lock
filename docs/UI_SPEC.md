@@ -8,3 +8,5 @@ Suggested tokens: primary #2563EB, navy #142742, white #FFFFFF, surface #F4F7FB,
 Routes: /login, /, /doors, /doors/:id, /devices, /users, /fingerprints, /permissions, /schedules, /temporary-access, /logs, /alerts, /security, /audit, /settings, /simulator (dev/admin only).
 
 Required states: loading, empty, error, offline/stale, command pending/executed/failed/timeout, denied with reason, dual approval waiting/countdown, enrollment waiting/failed/completed. Disable unlock if offline or policy forbids it; require confirmation; server must enforce regardless of UI. In simulator, label data visibly and never imply hardware proof. PWA installability + static asset caching only; private API no-store.
+
+Enrollment qua API hiển thị `PENDING` khi chờ thiết bị, `ACCEPTED` khi đang đăng ký, `EXECUTED` khi mapping đã commit, `FAILED`/`DENIED` cùng lý do hoặc `TIMEOUT`. Nút gửi được khóa khi backend còn xử lý. Sau đối soát, snapshot có thể chuyển enrollment từ TIMEOUT sang EXECUTED nếu có bằng chứng lưu đúng hạn.

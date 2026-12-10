@@ -1,0 +1,15 @@
+name: tcp-lock-hardware-tls
+services:
+  mosquitto-hardware-tls:
+    image: eclipse-mosquitto:2.0.22
+    entrypoint: ["/bin/sh", "/etc/tcp-lock/start-tls.sh"]
+    ports:
+      - "127.0.0.1:18887:8883"
+      - "127.0.0.1:18888:8884"
+    volumes:
+      - ./mosquitto/hardware-tls.conf:/etc/tcp-lock/mosquitto.conf:ro
+      - ./mosquitto/start-tls.sh:/etc/tcp-lock/start-tls.sh:ro
+      - ../.env.hardware-mqtt.json:/etc/tcp-lock/roles.json:ro
+      - ../.env.m55a-tls/listeners:/etc/tcp-lock/listeners:ro
+    tmpfs:
+      - /run/tcp-lock

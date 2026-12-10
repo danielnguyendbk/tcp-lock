@@ -1,0 +1,6 @@
+# Factory replaces app0; all new data partitions are inside the original app1.
+# Name, Type, SubType, Offset, Size, Flags
+factory,   app,  factory, 0x10000,  0x140000,
+nvs,       data, nvs,     0x150000, 0x6000,
+iotdata,   data, nvs,     0x156000, 0x30000,
+provision, data, nvs,     0x186000, 0x8000,

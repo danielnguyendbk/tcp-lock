@@ -11,6 +11,7 @@ topic write iot/v1/devices/+/command
 topic write iot/v1/devices/+/policy/sync
 topic write iot/v1/devices/+/events/ack
 topic write iot/v1/devices/+/clock/response
+topic write iot/v1/devices/+/enrollment/ack
 
 pattern write iot/v1/devices/%u/heartbeat
 pattern write iot/v1/devices/%u/access/request
@@ -24,3 +25,4 @@ pattern read iot/v1/devices/%u/command
 pattern read iot/v1/devices/%u/policy/sync
 pattern read iot/v1/devices/%u/events/ack
 pattern read iot/v1/devices/%u/clock/response
+pattern read iot/v1/devices/%u/enrollment/ack

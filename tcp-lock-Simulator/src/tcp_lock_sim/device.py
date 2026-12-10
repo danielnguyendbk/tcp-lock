@@ -14,7 +14,7 @@ from .policy import CACHE_TTL, canonical, evaluate, instant, valid_signature
 from .storage import Storage
 
 logger = logging.getLogger(__name__)
-TOPICS = ("access/response", "command", "policy/sync", "events/ack")
+TOPICS = ("access/response", "command", "policy/sync", "events/ack", "enrollment/ack")
 FAILURES = {
     "UNKNOWN_FINGERPRINT",
     "USER_DISABLED",
@@ -53,6 +53,11 @@ class Simulator:
         self.pending = {}
         self.ignore_commands = False
         self.fail_enroll = False
+        self.enroll_delay = 0.25
+        self.enroll_due = None
+        self.drop_enrollment_result = False
+        self.last_enrollment_sync = 0.0
+        self.sensor_ok = True
         self.failures = []
         self.lockout = 0.0
         self.buzzes = 0
@@ -181,6 +186,15 @@ class Simulator:
                     ids = body.get("event_ids")
                     if isinstance(ids, list) and len(ids) <= 20:
                         self.store.acknowledged([str(UUID(item)) for item in ids])
+                elif channel == "enrollment/ack":
+                    row = self.store.enrollment()
+                    if (
+                        row and row["status"] != "ACCEPTED"
+                        and abs((instant(body["timestamp"]) - self.now()).total_seconds()) < 5
+                        and row["command_id"] == body["command_id"]
+                        and row["enrollment"]["original_connection_id"] == body["original_connection_id"]
+                    ):
+                        self.store.clear_enrollment()
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
             logger.warning("Rejected simulator MQTT payload")
 
@@ -190,7 +204,7 @@ class Simulator:
             "heartbeat",
             event_id=str(uuid4()),
             firmware="python-sim/1.0",
-            sensor_ok=True,
+            sensor_ok=self.sensor_ok,
             actuator_ok=True,
             position=self.position,
             actuator=self.actuator,
@@ -354,28 +368,79 @@ class Simulator:
             return
         if kind not in {"REMOTE_UNLOCK", "ENROLL"}:
             return
+        if kind == "ENROLL":
+            self.start_enrollment(body, id_, expiry, now)
+            return
         if not self.store.first_receipt(id_, expiry.timestamp(), now.timestamp()):
             return
         self.publish("command/ack", command_id=id_, status="ACCEPTED")
         reason = None
-        if kind == "REMOTE_UNLOCK":
-            policy, reason = self.cache_status(now)
-            if reason is None and (
-                policy["mode"] != "NORMAL"
-                or policy["dual"]
-                or monotonic() < self.lockout
-                or (policy["cooldown_until"] and now < instant(policy["cooldown_until"]))
-            ):
-                reason = "POLICY_BLOCKED"
-            if reason is None:
-                self.unlock()
-        elif self.fail_enroll:
-            reason = "ENROLL_FAILED"
-        elif type(body.get("fingerprint_id")) is not int or not 1 <= body["fingerprint_id"] <= 65535:
-            reason = "INVALID_SLOT"
+        policy, reason = self.cache_status(now)
+        if reason is None and (
+            policy["mode"] != "NORMAL"
+            or policy["dual"]
+            or monotonic() < self.lockout
+            or (policy["cooldown_until"] and now < instant(policy["cooldown_until"]))
+        ):
+            reason = "POLICY_BLOCKED"
+        if reason is None:
+            self.unlock()
         self.publish("command/ack", command_id=id_, status="FAILED" if reason else "EXECUTED", reason=reason)
-        if kind == "ENROLL":
-            self.report_heartbeat()
+
+    def start_enrollment(self, body, id_, expiry, now):
+        slot = body["fingerprint_id"]
+        complete_by = instant(body["complete_by"])
+        if (
+            self.store.enrollment()
+            or not 5 <= (complete_by - expiry).total_seconds() <= 115
+            or abs((instant(body["timestamp"]) - now).total_seconds()) >= 5
+            or type(slot) is not int or not 1 <= slot <= 65535
+            or not self.store.first_receipt(id_, expiry.timestamp(), now.timestamp())
+        ):
+            return
+        self.store.save_enrollment({
+            "command_id": id_, "status": "ACCEPTED", "complete_by": complete_by.isoformat(),
+            "enrollment": {
+                "original_connection_id": self.connection_id, "user_id": str(UUID(body["user_id"])),
+                "fingerprint_id": slot, "accepted_at": now.isoformat(),
+            },
+        })
+        self.enroll_due = monotonic() + self.enroll_delay
+        if self.sensor_ok:
+            self.publish("command/ack", command_id=id_, status="ACCEPTED")
+
+    def advance_enrollment(self, tick):
+        row = self.store.enrollment()
+        if not row:
+            return
+        if row["status"] == "ACCEPTED":
+            proof = row["enrollment"]
+            slot = proof["fingerprint_id"]
+            now = self.now()
+            reason, state = None, "UNCHANGED"
+            if self.enroll_due is None or not self.subscribed or proof["original_connection_id"] != self.connection_id:
+                reason = "ENROLLMENT_INTERRUPTED"
+            elif now >= instant(row["complete_by"]):
+                reason = "ENROLLMENT_TIMEOUT"
+            elif not self.sensor_ok:
+                reason = "SENSOR_UNAVAILABLE"
+            elif self.store.slot_occupied(slot) or str(slot) in (self.store.cache() or {}).get("entries", {}):
+                reason, state = "SLOT_OCCUPIED", "OCCUPIED"
+            elif tick < self.enroll_due:
+                return
+            elif self.fail_enroll:
+                reason = "ENROLL_FAILED"
+            else:
+                proof["stored_at"] = now.isoformat()
+                state = "STORED"
+            proof["slot_state"] = state
+            row["status"] = "FAILED" if reason else "EXECUTED"
+            row["reason"] = reason
+            self.store.save_enrollment(row, save_template=state == "STORED")
+            self.enroll_due = None
+        if not self.drop_enrollment_result and self.backend_live() and tick - self.last_enrollment_sync >= 1:
+            self.last_enrollment_sync = tick
+            self.publish("command/ack", **{k: row[k] for k in ("command_id", "status", "reason", "enrollment")})
 
     def unlock(self):
         self.actuator = "UNLOCKED"
@@ -404,6 +469,7 @@ class Simulator:
         while not self.stop.wait(0.1):
             with self.lock:
                 tick = monotonic()
+                self.advance_enrollment(tick)
                 if self.relock and tick >= self.relock:
                     self.relock, self.actuator = 0.0, "LOCKED"
                     self.report_state()

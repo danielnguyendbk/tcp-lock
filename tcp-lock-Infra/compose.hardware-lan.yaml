@@ -1,0 +1,8 @@
+services:
+  mosquitto-hardware-tls:
+    ports: !override
+      - "127.0.0.1:18887:8883"
+      - "127.0.0.1:18888:8884"
+      - "${TCP_LOCK_LAB_IP:?Set the approved Lab IPv4}:18887:8883"
+    volumes:
+      - "${TCP_LOCK_LAB_PKI:?Set the approved PKI directory}/listeners:/etc/tcp-lock/listeners:ro"

@@ -36,3 +36,12 @@
 
 - D25 · 2026-12-06: Theo yêu cầu nhóm, xóa firmware ESP-IDF/Wokwi và các profile/probe Wokwi chuyên biệt. Giữ sketch Arduino tại `firmware/esp32-arduino/` làm firmware phần cứng chính. D22–D24 chỉ còn là lịch sử thiết kế Wokwi, không phải hướng dẫn triển khai hiện hành. Python Simulator vẫn là thiết bị duy nhất hiện kết nối MQTT với backend; không tuyên bố sketch Arduino đã tích hợp hoặc nghiệm thu.
 
+## M5 · Enrollment tích hợp
+
+- D26 · 2026-12-10: Theo thống nhất của TV1, tách cửa sổ nhận lệnh 5 giây và thời hạn hoàn tất ENROLL 60 giây mặc định, tính từ lúc tạo lệnh. Backend cấu hình 10–120 giây qua `TCP_LOCK_ENROLLMENT_SECONDS`, firmware và simulator đọc `complete_by` từ MQTT. D19 tiếp tục áp dụng đầy đủ cho Remote Unlock. API chỉ báo thành công sau giao dịch tạo mapping.
+- D27 · 2026-12-10: Dùng khóa slot bền vững trong `device_commands`, journal NVS trên ESP32, và một enrollment tại một thời điểm. Kết quả gửi lại sau reconnect bằng envelope phiên mới, kèm phiên gốc, user, slot và thời điểm lưu đã xác nhận. Reboot giữa chừng khi đang ghi AS608 dẫn tới cách ly slot. Backend giữ reservation chưa đối soát và ACK sau commit. User bị vô hiệu hóa trong quá trình đăng ký không được liên kết qua kết quả đến sau, kể cả user được bật lại.
+- D28 · 2026-12-10: Ứng viên xác minh vùng trống bằng ReadIndexTable trước khi lấy mẫu và ngay trước lệnh Store. Giữ nguyên slot nếu sensor trả lỗi, checksum sai hoặc không hỗ trợ lệnh đọc index. RAW flash ESP32 không chứa thư viện template của AS608. Việc đối soát/xóa template nằm trong quy trình bảo trì được xác nhận riêng.
+
+- D29 · 2026-12-10: Factory trong app0 gốc. NVS, dữ liệu IoT và provisioning trong dải 0x150000–0x18E000 thuộc app1 gốc. Giữ NVS, OTA metadata, SPIFFS và coredump gốc ngoài phạm vi ghi. Erase dải app1 dự kiến chỉ sau khi duyệt.
+- D30 · 2026-12-10: Dev cấp config/UTC qua UART và RAM; standalone có thể commit credential với phê duyệt plaintext và lấy UTC qua HMAC nonce Lab. TLS MQTT vẫn xác minh CA/hostname và thời hạn chứng chỉ; clock nghiệp vụ dùng challenge riêng. Listener Lab và cài đặt mạng cần phê duyệt.
+
