@@ -21,7 +21,7 @@ from app.models.schema import (
     Person,
     Schedule,
 )
-from app.mqtt.commands import is_online, latest_commands
+from app.mqtt.commands import cancel_enrollments, is_online, latest_commands
 from app.mqtt.wire import utc_now
 from app.services.policy_view import policy_projection
 
@@ -114,6 +114,8 @@ def update_user(user_id: UUID, payload: PersonInput, db: Db, admin: CurrentAdmin
     action = "USER_UPDATED"
     if person.active != payload.active:
         action = "USER_ENABLED" if payload.active else "USER_DISABLED"
+        if not payload.active:
+            cancel_enrollments(db, person.id)
     person.code, person.name, person.active = payload.code.upper(), payload.name, payload.active
     record(db, admin, action, person.code)
     commit_person(db)
@@ -125,6 +127,7 @@ def disable_user(user_id: UUID, db: Db, admin: CurrentAdmin):
     person = find_person(db, user_id)
     if person.active:
         person.active = False
+        cancel_enrollments(db, person.id)
         record(db, admin, "USER_DISABLED", person.code)
     db.commit()
 

@@ -1,1 +1,2 @@
 tcp-lock-Infra/mosquitto/* text eol=lf
+firmware/esp32-arduino/integrated/build-idf.sh text eol=lf

@@ -36,7 +36,7 @@ export function Dashboard({ data, service, now, detail = false, live = false, st
   const online = door.online && !stale
   const cooldown = Boolean(door.cooldownUntil && now < Date.parse(door.cooldownUntil))
   const simulated = !live || Boolean(door.virtual)
-  const busy = command?.status === 'PENDING' || data.enrollment?.status === 'PENDING'
+  const busy = command?.status === 'PENDING' || data.enrollment?.status === 'PENDING' || data.enrollment?.status === 'ACCEPTED'
   const canUnlock = online && door.mode === 'NORMAL' && !door.dual && !cooldown && !busy
     && locked && (!live || (door.actuatorOk === true && Boolean(door.policyVersion)))
   const today = data.events.filter(event => dateKey.format(new Date(event.at)) === dateKey.format(now))

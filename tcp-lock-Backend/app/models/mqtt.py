@@ -17,6 +17,10 @@ class DeviceCommand(Base):
         ),
         Index("ix_device_commands_device_kind_at", "device_id", "kind", "at"),
         Index(
+            "uq_enrollment_reserved_slot", "device_id", "fingerprint_id", unique=True,
+            postgresql_where=text("enrollment_slot_state IN ('RESERVED','QUARANTINED')"),
+        ),
+        Index(
             "uq_device_commands_inflight",
             "device_id",
             unique=True,
@@ -38,3 +42,5 @@ class DeviceCommand(Base):
     at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    enrollment_deadline: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    enrollment_slot_state: Mapped[str | None] = mapped_column(String(12))

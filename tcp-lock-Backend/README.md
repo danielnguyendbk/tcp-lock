@@ -1,6 +1,6 @@
 # TCP Lock Backend
 
-FastAPI, SQLAlchemy, Alembic và PostgreSQL. `0001` tạo schema, `0002` đăng ký Cửa chính và SIM-001, `0003` thêm chính sách, quyền tạm thời, phiên dual, trạng thái cảm biến và cảnh báo. `0004` thêm metadata heartbeat và bảng lệnh thiết bị. Quản trị viên được tạo qua CLI. Biến môi trường `APP_ENV=development` chỉ dành cho HTTP loopback. Khi staging dùng HTTPS, cookie phiên mặc định có thuộc tính Secure.
+FastAPI, SQLAlchemy, Alembic và PostgreSQL. `0001` tạo schema, `0002` đăng ký Cửa chính và SIM-001, `0003` thêm chính sách, quyền tạm thời, phiên dual, trạng thái cảm biến và cảnh báo. `0004` thêm metadata heartbeat và bảng lệnh thiết bị. `0005` thêm vòng đời enrollment, reservation và đối soát. Quản trị viên được tạo qua CLI. Biến môi trường `APP_ENV=development` chỉ dành cho HTTP loopback. Khi staging dùng HTTPS, cookie phiên mặc định có thuộc tính Secure.
 
 ## Chạy local
 
@@ -37,7 +37,7 @@ CLI yêu cầu mật khẩu qua prompt ẩn và giữ nguyên tài khoản đã 
 
 ## Python Simulator và realtime M4
 
-- `POST /api/doors/{door_id}/commands/unlock` nhận `requestId`. `POST /api/doors/{door_id}/commands/enroll` nhận thêm `userId` và `fingerprintId`. Các lệnh này hiện dành cho Python Simulator qua MQTT; sketch Arduino chưa nhận lệnh từ backend. Theo dõi ACK, từ chối và timeout qua snapshot. Cửa và chốt cập nhật từ báo cáo thiết bị.
+- `POST /api/doors/{door_id}/commands/unlock` nhận `requestId`. `POST /api/doors/{door_id}/commands/enroll` nhận thêm `userId` và `fingerprintId`. Python Simulator và app ESP32 tích hợp nhận lệnh qua MQTT. Enrollment đã kiểm trên AS608 thật, remote unlock còn chờ ca phần cứng. Theo dõi ACK, từ chối và timeout qua snapshot. Cửa và chốt cập nhật từ báo cáo thiết bị. [API Enrollment](../docs/API_ENROLLMENT.md) · [Bàn giao Hardware Lab](../TV2_FINAL_HANDOVER.md)
 - `/api/ws` xác thực cookie và kiểm tra origin. Server báo invalidation sau commit, web tải snapshot qua REST `no-store`.
 - Khởi động [Python Simulator](../tcp-lock-Simulator/README.md) để SIM-001 gửi telemetry. Đọc [hợp đồng MQTT](../docs/MQTT_CONTRACT.md) để xem payload và ranh giới đồng bộ. Khởi động với `local-env.ps1` khi chỉ cần API cấu hình và giữ MQTT tắt.
 

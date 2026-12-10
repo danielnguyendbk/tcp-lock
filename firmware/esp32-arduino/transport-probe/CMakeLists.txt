@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+option(TCP_LOCK_RUNTIME "Build the USB-provisioned lab runtime" OFF)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+if(TCP_LOCK_RUNTIME)
+    project(tcp_lock_transport_runtime)
+else()
+    project(tcp_lock_transport_probe)
+endif()

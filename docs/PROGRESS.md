@@ -98,6 +98,74 @@
 - Chưa chạy build Arduino trong môi trường này. Chưa nghiệm thu enrollment và xác thực với cảm biến thật, hành vi servo/chốt, cảm biến cửa, mất điện/mạng, egress hoặc bất kỳ SC nào trên thiết bị thật.
 - Các kết quả SC-01–SC-13 trong [TEST_PLAN.md](TEST_PLAN.md) chỉ áp dụng cho Python Simulator/backend local. Tích hợp và nghiệm thu Arduino là công việc còn lại, không được tính là PASS.
 
+### M5.1 · Dựng local và smoke test Python Simulator · 06/12/2026
+
+- **PASS** PostgreSQL 17.12 với Alembic `0004`, Mosquitto 2.0.22, FastAPI và frontend API mode chạy trên loopback. Chrome đăng nhập, tải snapshot và nhận WebSocket.
+- **PASS** SIM-001 gửi heartbeat và ACK policy. Luồng enroll giả lập, Allow/lịch, GRANTED, log PostgreSQL, auto-lock, cửa OPEN/CLOSED và reconnect đã được kiểm tra.
+- Regression M2/M4 đầy đủ thuộc M5.2. Xem [báo cáo M5.1](../M5_1_SETUP_REPORT.md) để khởi động lại và đối chiếu bằng chứng.
+
+### M5.2 · Hồi quy baseline · 06/12/2026
+
+- **PASS** 44 ca duy nhất tại `ceb32a7`, gồm 19 backend API/policy, 3 MQTT tích hợp, 6 offline simulator, 10 Vitest và 6 Chrome. Ba ca MQTT chạy đủ trên SIM-TEST với Mosquitto test ở 18885 và PostgreSQL test ở 55434.
+- **PASS** Ruff, ESLint, TypeScript, build mock/API và kiểm tra Alembic `0004 (head)`. 13 SC đạt trong phạm vi Python Simulator và ứng dụng local.
+- [Báo cáo M5.2](../M5_2_BASELINE_TEST_REPORT.md) ghi lệnh tái hiện và các khoảng trống cần test thêm, gồm session cũ, ACK trùng/muộn và lệnh chờ qua reconnect. Hardware Profile là phạm vi M5.3.
+
+### M5.3 · Hardware Integration Profile · 06/12/2026
+
+- **PASS trên laptop** · Project Compose riêng `tcp-lock-hardware` dùng PostgreSQL 55436 và Mosquitto 18886 trên loopback. Registry `DOOR-HW-001` / `ESP32-001` có mode `NORMAL`, chưa có mapping hay telemetry. Chrome qua Vite 5175 và FastAPI 18082 hiển thị **Chưa nhận telemetry** và vô hiệu hóa nút mở khóa từ xa.
+- **PASS** · Probe laptop xác minh MQTT 5, xác thực hai credential, từ chối anonymous/sai mật khẩu và publish/subscribe ngoài phạm vi, tắt retain, xác minh nonce/phiên và HMAC của clock response. Trạng thái ESP32 giữ nguyên sau probe.
+- **PASS** · 44 ca hồi quy duy nhất, gồm cả 3 ca MQTT M4. Build Arduino và nghiệm thu trên ESP32 thật là **NOT RUN**. [Báo cáo, lệnh chạy và đề xuất M5.4](../M5_3_HARDWARE_PROFILE_REPORT.md)
+
+### M5.4 · IoT Transport · 07/12/2026
+
+- **PASS build/link** · Probe M5.4A và các module M5.4B build được trên ESP-IDF 5.5.2 và Arduino ESP32 3.3.5 đã khóa version. Binary M5.4B còn 19.088 B trong phân vùng app mặc định 1 MiB. Sketch của TV3 giữ nguyên.
+- **PASS** · 31 kiểm tra C++ trên Windows, gồm clock, UUID, UTC, ghép fragment, queue, hạn phản hồi và đối chiếu canonical JSON/HMAC với backend. Probe Paho qua Hardware Profile và 44/44 ca baseline đạt.
+- **NOT RUN** · Nghiệm thu Wi-Fi, MQTT/TLS và clock với ESP32 thật. [Chi tiết build và trạng thái từng phần](../M5_4_IOT_TRANSPORT_REPORT.md)
+
+### M5.5A · Runtime Transport & Telemetry Preparation · 08/12/2026
+
+- **PASS build/link** · Runtime USB và module telemetry dùng ESP-IDF 5.5.2, Arduino ESP32 3.3.5. Binary 979.536 B, còn 69.040 B trong app 1 MiB, IRAM 94.067 B và DRAM tĩnh 46.576 B.
+- **PASS** · 31 ca C++ cũ, 25 ca mới và 44/44 hồi quy. TLS loopback đạt cả kết nối hợp lệ và bốn điều kiện từ chối. Probe xác minh ACL, QoS 1, Message Expiry và clock HMAC từ backend. Registry hardware giữ nguyên.
+- **NOT RUN** · Wi-Fi/TLS và heartbeat/telemetry trên ESP32 thật, ghép driver TV3 và đo heap runtime. Chờ phê duyệt LAN trước M5.5B. [Báo cáo M5.5A](../M5_5A_TELEMETRY_PREPARATION_REPORT.md)
+
+### M5.5B.1 · Physical Hardware Verification · 10/12/2026
+
+- **PASS USB** · Windows nhận CH340 ở COM3. Esptool 4.5.1 nhận ESP32-D0WD-V3 revision v3.1, JEDEC `68:4016` và SPI flash 4 MiB. Đối chiếu sơ đồ GPIO TV3 khớp sketch.
+- **PASS đọc cấu hình** · Hai thanh ghi eFuse cho thấy Flash Encryption và Secure Boot tắt, UART download khả dụng. PSRAM, nguồn và ngoại vi chưa xác minh trực tiếp trong phép thử USB.
+- **NOT RUN** · Người dùng đính chính khi thử COM3 chỉ rút VIN và vẫn nối ngoại vi. Phê duyệt sao lưu có điều kiện cách ly board. [Báo cáo M5.5B.1](../M5_5B_1_HARDWARE_VERIFICATION_REPORT.md)
+
+### M5.5B–M5.8 · Ứng viên firmware tích hợp · 10/12/2026
+
+- **IMPLEMENTED** · Tích hợp driver/FSM GPIO của TV3 với MQTT, clock HMAC, telemetry, quyết định truy cập online, remote unlock, policy cache ký số và đồng bộ nhật ký. Giữ sketch TV3 làm baseline.
+- **BUILD PASS / HOST TEST PASS** · Docker Xtensa với ESP-IDF 5.5.2 và Arduino ESP32 3.3.5, binary ứng dụng 1.051.536 byte, partition còn 47% theo log build. 44 ca hồi quy, 56 kiểm tra C++ cũ và 38 kiểm tra C++ mới đạt.
+- **BLOCKED** · Sao lưu chờ cách ly ngoại vi, layout gốc chưa đọc. Enrollment trả lỗi an toàn vì backend áp hạn khoảng 5 giây cho toàn bộ hai lần lấy mẫu. Provisioning và UTC khi chuyển sang VIN cần xác minh cùng TV3.
+- **NOT RUN** · M5.9 trên board, Wi-Fi/TLS qua LAN và đo heap/stack, điện áp, cơ cấu chốt vật lý. [Báo cáo tích hợp, quy trình build và tiêu chí nghiệm thu](../M5_5B_TO_M5_8_INTEGRATED_FIRMWARE_REPORT.md)
+
+### M5 · Backup và Enrollment · 10/12/2026
+
+- **BACKUP PASS** · Hai lượt đọc flash gốc 4 MiB cho cùng SHA-256, lưu trong AppData Local có ACL giới hạn. Phân vùng NVS ứng viên nằm trong vùng SPIFFS gốc, cần chốt phương án bảo toàn dữ liệu trước khi flash. [Báo cáo backup](../M5_FIRMWARE_BACKUP_REPORT.md)
+- **IMPLEMENTED / HOST TEST PASS** · Tách hạn ENROLL, giữ Remote Unlock 5 giây. Có migration 0005, ledger NVS, kết quả đồng bộ qua phiên mới, slot dự trữ/cách ly và UI theo trạng thái backend. C++ đạt 94 kiểm tra baseline và 14 kiểm tra mới. [Báo cáo Enrollment](../M5_ENROLLMENT_INTEGRATION_REPORT.md)
+- **BUILD PASS / REGRESSION PASS** · BIN Enrollment 1.058.528 byte, còn 46% phân vùng app. Đạt 44 ca hồi quy, 2 ca MQTT/Simulator mới và 1 ca hiển thị trạng thái UI mới. Artifact và hash trong báo cáo Enrollment.
+- **NOT RUN** · Enrollment với AS608 thật, nghiệm thu UART/ReadIndexTable, LAN/TLS và cấp nguồn VIN độc lập.
+
+### M5 · Chốt tích hợp trước flash · 10/12/2026
+
+- **VERIFIED** · Hai backup 4 MiB trùng SHA-256. Factory và ba partition NVS dùng dải app0 và đầu app1 gốc. Kiểm thử regression, bộ C++ và artifact cuối ghi trong báo cáo.
+- **NOT RUN** · Chưa erase/nạp. Bootstrap Lab, credential bền vững thật và mạng chờ phê duyệt. Nghiệm thu trên board thuộc M5.9. [Báo cáo Final](../M5_FINAL_INTEGRATION_REPORT.md) · [Runbook M5.9](PREFLASH_M5_9.md)
+
+### M5.9 · Triển khai trên ESP32 · 10/12/2026
+
+- **PASS pre-flash offline** · Verifier xác minh hai backup, SHA-256, flash settings và layout. Kiểm thêm partition binary và phạm vi sector của từng file.
+- **PASS** · Đã erase dải duyệt và nạp firmware. Sau phiên Copilot, `verify_flash` xác nhận ESP32 đang chạy artifact chẩn đoán khác bản final ban đầu. Provisioning lưu và phục hồi qua USB đạt.
+- **BLOCKED Wi-Fi** · Board báo `NO_AP_FOUND` trước DHCP; laptop đang nối 5 GHz, chưa thấy cùng mạng Lab trên 2,4 GHz. Dashboard chưa có heartbeat thật. Ngoại vi, nghiệp vụ và latency trên ESP32 **NOT RUN**. [Báo cáo M5.9](../M5_9_HARDWARE_INTEGRATION_REPORT.md)
+- **PASS transport USB-only** · Cấu hình Wi-Fi Lab 2,4 GHz và khôi phục qua reset. Sau bản sửa buffer MQTT nạp app-only, DHCP và kết nối giữa hai băng tần đạt, ESP32 vượt UTC/TLS/MQTT/clock. Heartbeat và Policy Sync chờ kiểm reed thật ở vị trí đóng.
+- **PASS cold boot qua adapter và Dashboard ONLINE** · Sau khi đấu theo TV3 và rút USB, board thật gửi heartbeat, áp dụng policy version 9, báo health cảm biến/PWM tốt và reed CLOSED. Người dùng quan sát LCD TCP Lock, servo quay khi bấm Exit. Kiểm chức năng đầy đủ đang tiếp tục.
+- **PASS UC-07, UC-08, UC-09 và SC-05** · Trên mô hình thật, servo giữ mở trong lúc reed OPEN, buzzer cảnh báo khi giữ cửa mở. Sau khi nam châm trở lại, servo quay về và buzzer tắt; backend ghi và giải quyết DOOR_LEFT_OPEN.
+- **PASS đăng ký vân tay trên AS608** · Backend Lab giảm độ trễ kết nối MQTT/TLS tới broker cục bộ qua IPv4. ESP32 ACK lệnh thử slot 2 và trả `SLOT_OCCUPIED`; slot 64 hoàn tất đăng ký và tạo mapping cho tài khoản thử. Slot 1 từ lần hết hạn ACK vẫn dự trữ. Hai ca hồi quy enrollment trên broker và DB kiểm thử đạt. [Báo cáo M5.9](../M5_9_HARDWARE_INTEGRATION_REPORT.md)
+- **PASS nhận diện slot 65 và các nhánh từ chối trên board thật** · Cùng tài khoản thử ghi `NO_PERMISSION` trước khi cấp quyền, `OUTSIDE_SCHEDULE` khi thiếu lịch và `SECOND_APPROVER_REQUIRED` khi đã có lịch trong mode `ELEVATED`. Cùng một người quét lặp vẫn cần người thứ hai và phiên chờ hết hạn đúng cửa sổ. [Ma trận nghiệm thu](../M5_9_HARDWARE_INTEGRATION_REPORT.md#ma-trận-nghiệm-thu-trên-thiết-bị)
+- **PASS SC-01 trên app M5.9 · Review TV3-first** · Slot 65 qua `NORMAL` với lịch hiệu lực, MQTT trả GRANTED, servo mở/tự khóa và Chrome hiện bản ghi cho phép. Lab khôi phục `ELEVATED`. Ứng viên `tcp-lock-tv3-compat` đưa lại LCD hai dòng, nhịp còi TV3 và chờ nhấc ngón ổn định. Build đã kiểm hash và phân vùng, 129/129 kiểm thử C++ host đạt. ESP32 tiếp tục chạy app M5.9. Mở từ xa và offline/re-sync vẫn chưa nghiệm thu. [Đối chiếu TV3](../TV3_FIRMWARE_COMPATIBILITY_REPORT.md)
+- **Bàn giao TV2 · M5.9 PARTIAL** · Chốt code map, hai hash app, setup Hardware Lab, quy trình build/flash/rollback, ranh giới kiểm thử và các phần việc TV1/TV3. Source trên nhánh feature chứa ứng viên TV3 chưa flash. [Bàn giao](../TV2_FINAL_HANDOVER.md)
+
 ## Kiểm chứng bổ sung trên Chrome · 30/11/2026
 
 > Các ảnh và kết quả dashboard `SIM-WOKWI` bên dưới là ghi nhận lịch sử của nhánh đã xóa, không phải kiểm thử firmware Arduino.

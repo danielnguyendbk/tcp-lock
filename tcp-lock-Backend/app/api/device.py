@@ -55,7 +55,7 @@ def send_command(
         ):
             raise HTTPException(409, "Mã yêu cầu đã dùng với dữ liệu khác.")
         return command_payload(old)
-    if user_id is not None and db.get(Person, user_id) is None:
+    if user_id is not None and db.get(Person, user_id, with_for_update=True) is None:
         raise HTTPException(404, "Không tìm thấy người dùng.")
     now = utc_now()
     expire_commands(db, device.id, now)
@@ -92,6 +92,9 @@ def dispatch(door_id, command_id, bridge):
         policy = PolicyService(db)
         policy.lock(door_id)
         command = db.get(DeviceCommand, command_id)
+        person = db.get(Person, command.user_id, with_for_update=True) if command.kind == "ENROLL" else None
+        if person:
+            db.refresh(command)
         now = utc_now()
         expire_commands(db, command.device_id, now)
         if command.status not in INFLIGHT:
@@ -106,8 +109,13 @@ def dispatch(door_id, command_id, bridge):
             reason = "DEVICE_OFFLINE"
         elif command.kind == "REMOTE_UNLOCK":
             reason = policy.remote_block(door_id, now)
+        else:
+            if not person or not person.active or command.reason == "USER_DISABLED":
+                reason = "USER_DISABLED"
         if reason:
             command.status, command.reason, command.completed_at = "DENIED", reason, now
+            if command.kind == "ENROLL":
+                command.enrollment_slot_state = "RELEASED"
             db.add(
                 AuditLog(
                     admin_id=command.admin_id,

@@ -18,8 +18,9 @@ from tcp_lock_sim.device import Simulator
 from app.core.database import engine
 from app.engines.policy import LOCAL_ZONE
 from app.main import create_app
+from app.models.mqtt import DeviceCommand
 from app.models.policy import DoorSecurity, SecurityAlert
-from app.models.schema import Device, Door, Permission, Schedule
+from app.models.schema import AuditLog, Device, Door, Fingerprint, Permission, Schedule
 from app.mqtt.wire import PREFIX, canonical, signed
 
 pytestmark = [
@@ -162,6 +163,106 @@ def schedule(user_id, *, days=None):
             window.days = days
         else:
             db.add(Schedule(user_id=user_id, door_id=DOOR, days=days, start_time=time.min, end_time=time.max))
+
+
+def enrollment_target(api):
+    identity = {"name": "Enrollment integration", "code": "EN-" + uuid4().hex[:12]}
+    response = api.post("/api/users", json=identity)
+    assert response.status_code == 201
+    with Session(engine()) as db:
+        used = set(db.scalars(select(DeviceCommand.fingerprint_id).where(DeviceCommand.device_id == DEVICE)))
+    return response.json()["id"], next(
+        slot for slot in range(400, 2000) if used.isdisjoint(range(slot, slot + 5))
+    ), identity
+
+
+def test_enrollment_delayed_reconnect_and_replay(rig):
+    api, create_simulator, _ = rig
+    sim = create_simulator()
+    wait_for(lambda: sim.status()["online"], "backend handshake")
+    sim.enroll_delay = 6.0
+    sim.drop_enrollment_result = True
+    user, slot, _identity = enrollment_target(api)
+    intent = str(uuid4())
+    submitted = command(api, "enroll", request_id=intent, userId=user, fingerprintId=slot)
+    progress = wait_command(api, "enrollment", submitted, "ACCEPTED")
+    assert progress["expiresAt"] - submitted["expiresAt"] == 55_000
+    assert command(api, "enroll", request_id=intent, userId=user, fingerprintId=slot)["id"] == submitted["id"]
+    with sim.lock:
+        heartbeat_before = sim.last_heartbeat
+        origin = sim.connection_id
+        sim.publish("command/ack", command_id=submitted["id"], status="EXECUTED")
+    assert not any(item["slot"] == slot for item in snapshot(api)["fingerprints"])
+
+    def evidence():
+        with sim.lock:
+            row = sim.store.enrollment()
+            return row if row and row["status"] == "EXECUTED" else None
+
+    row = wait_for(evidence, "sensor stored after six seconds")
+    assert sim.last_heartbeat > heartbeat_before + 4
+    assert snapshot(api)["enrollment"]["status"] == "ACCEPTED"
+    assert not any(item["slot"] == slot for item in snapshot(api)["fingerprints"])
+    with sim.lock:
+        sim.publish("command/ack", connection_id=str(uuid4()),
+                    **{key: row[key] for key in ("command_id", "status", "enrollment")})
+    sleep(0.2)
+    assert snapshot(api)["enrollment"]["status"] == "ACCEPTED"
+    sim.close()
+    replacement = create_simulator()
+    wait_command(api, "enrollment", submitted, "EXECUTED")
+    assert replacement.connection_id != origin
+    with replacement.lock:
+        replacement.publish("command/ack", **{key: row[key] for key in ("command_id", "status", "enrollment")})
+    with Session(engine()) as db:
+        assert db.get(Fingerprint, (DEVICE, slot)).user_id == UUID(user)
+        assert len(list(db.scalars(select(AuditLog).where(
+            AuditLog.action == "FINGERPRINT_ENROLLED", AuditLog.target == f"{DOOR}/{submitted['id']}"
+        )))) == 1
+    assert snapshot(api)["door"]["actuator"] == "LOCKED"
+
+
+def test_enrollment_timeouts_occupied_and_disabled_user(rig, monkeypatch):
+    monkeypatch.setenv("TCP_LOCK_ENROLLMENT_SECONDS", "10")
+    api, create_simulator, _ = rig
+    sim = create_simulator()
+    wait_for(lambda: sim.status()["online"], "backend handshake")
+    user, slot, identity = enrollment_target(api)
+    sim.ignore_commands = True
+    missed = command(api, "enroll", userId=user, fingerprintId=slot)
+    assert wait_command(api, "enrollment", missed, "TIMEOUT")["reason"] == "ACK_TIMEOUT"
+    retry = command(api, "enroll", userId=user, fingerprintId=slot)
+    assert retry["reason"] == "SLOT_RECONCILIATION_REQUIRED"
+    sim.ignore_commands = False
+    with sim.lock:
+        sim.store.db.execute("INSERT INTO sensor_slots VALUES (?)", (slot + 1,))
+        sim.store.db.commit()
+    occupied = command(api, "enroll", userId=user, fingerprintId=slot + 1)
+    assert wait_command(api, "enrollment", occupied, "FAILED")["reason"] == "SLOT_OCCUPIED"
+    wait_for(lambda: sim.store.enrollment() is None, "occupied slot result ACK")
+    sim.enroll_delay = 15
+    timed = command(api, "enroll", userId=user, fingerprintId=slot + 2)
+    wait_command(api, "enrollment", timed, "ACCEPTED")
+    assert wait_command(api, "enrollment", timed, "TIMEOUT", 12)["reason"] == "ENROLLMENT_TIMEOUT"
+    wait_for(lambda: sim.store.enrollment() is None, "timeout result ACK")
+    sim.enroll_delay = 2
+    unavailable = command(api, "enroll", userId=user, fingerprintId=slot + 3)
+    wait_command(api, "enrollment", unavailable, "ACCEPTED")
+    sim.sensor_ok = False
+    assert wait_command(api, "enrollment", unavailable, "FAILED")["reason"] == "SENSOR_UNAVAILABLE"
+    wait_for(lambda: sim.store.enrollment() is None, "sensor result ACK")
+    sim.sensor_ok = True
+    with sim.lock:
+        sim.report_heartbeat()
+    wait_for(lambda: snapshot(api)["door"].get("sensorOk") is True, "sensor health restored")
+    sim.drop_enrollment_result = True
+    disabled = command(api, "enroll", userId=user, fingerprintId=slot + 4)
+    wait_command(api, "enrollment", disabled, "ACCEPTED")
+    assert api.delete(f"/api/users/{user}").status_code == 204
+    assert api.put(f"/api/users/{user}", json={**identity, "active": True}).status_code == 200
+    sim.drop_enrollment_result = False
+    assert wait_command(api, "enrollment", disabled, "FAILED")["reason"] == "USER_DISABLED"
+    assert not any(item["slot"] in range(slot, slot + 5) for item in snapshot(api)["fingerprints"])
 
 
 def test_simulator_end_to_end(rig):

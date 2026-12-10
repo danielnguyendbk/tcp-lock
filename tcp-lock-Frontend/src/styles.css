@@ -109,7 +109,7 @@ small { color: var(--muted); }
 .notice { display: flex; align-items: center; gap: 8px; }
 .notice svg { flex: none; }
 .content > .notice { margin-bottom: 14px; }
-.feedback.pending { background: var(--pale); color: #1e55b7; }
+.feedback.pending, .feedback.accepted { background: var(--pale); color: #1e55b7; }
 .feedback small { display: block; color: inherit; overflow-wrap: anywhere; }
 .dashboard-flow > div[role='status']:empty { display: none; }
 .empty { color: var(--muted); }

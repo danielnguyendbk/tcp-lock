@@ -1,0 +1,94 @@
+# TCP Lock · Đối chiếu firmware TV3 và nghiệm thu SC-01
+
+Ngày 10/12/2026, branch `feature/arduino-iot-integration`, HEAD `ceb32a7a95297c590a4802069f6da5f72fd14796`. Baseline phần cứng là sketch `IoT_ESP32.ino`. Thiết bị thật đang chạy app M5.9 `13cf00ed80cd0a3066e1ab1ee5d8b82c8d3f97ca1403eaa7941e68c4ff6a7da4`. Ứng viên `tcp-lock-tv3-compat` tập trung vào tương tác phần cứng của TV3 trong cấu trúc task hiện tại. [Sketch TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino) · [M5.9](M5_9_HARDWARE_INTEGRATION_REPORT.md)
+
+## SC-01 trên firmware đang chạy
+
+1. API quản trị Hardware Lab xác nhận `ESP32-001` thật, cửa `DOOR-HW-001`, `M59-LAB-A` active, mapping `(ESP32-001, 65)` còn hiệu lực và quyền cửa `Allow`. Lịch thử thứ Năm 20:55–21:17 giờ Việt Nam trùng thời điểm thử. Mốc cooldown gần nhất 14:06:21 UTC đã qua.
+2. Kiểm duyệt tự động chặn lần đầu vì yêu cầu trước đó giữ `ELEVATED`. Sau khi người dùng xác nhận riêng cho lượt SC-01, API quản trị ghi audit `SECURITY_POLICY_CHANGED` lúc 14:11:34 UTC, đặt `NORMAL` và dual tắt. MQTT ghi policy 236 `NORMAL`, dual `false`, và ACK `APPLIED` lúc 14:11:54 UTC. Các bản 234 và 235 từng bị REJECTED. Trong phiên thử có các bản ghi `DEVICE_RECOVERED`, chưa xác định nguyên nhân gián đoạn.
+3. Lượt đầu có `GRANTED` nhưng vòng servo người dùng quan sát có bấm nút Exit. Lượt này chỉ xác minh kết quả backend, tách khỏi bằng chứng mở bằng vân tay. Lượt có đối chiếu riêng bên dưới dùng đúng slot 65. Người dùng xác nhận chỉ quét, giữ nam châm ở vị trí cửa đóng và thấy servo mở rồi tự quay về.
+
+| Mốc UTC | Bằng chứng trên Lab |
+| --- | --- |
+| 14:15:25.055 | Subscriber nhận `access/request` cho slot 65, request ID `cf53583b-fb7d-499d-bdce-19d7990947d5`. PostgreSQL có access log cùng ID và source `ONLINE`. |
+| 14:15:25.102 | Subscriber nhận `access/response` cùng ID, `GRANTED / ACCESS_GRANTED`, hạn 14:15:27.055 UTC. |
+| 14:15:26.127 | Subscriber nhận `door/state` với reed `CLOSED`, lệnh servo `UNLOCKED`, event `bc25978e-f202-4e47-8ef0-2484ecca8d33`. |
+| 14:15:30.236 | Subscriber nhận `door/state` với reed `CLOSED`, lệnh servo `LOCKED`, event `906d7c42-ca76-4201-9d58-b4b52156d54e`. Cùng đồng hồ ESP32, hai timestamp cách nhau khoảng 4,98 giây. |
+| 14:16:28.211 | API quản trị khôi phục `ELEVATED`, dual tắt, có audit. Snapshot sau đó có policy đã áp dụng 261, ONLINE, CLOSED và LOCKED. Chrome hiển thị `Trực tuyến`, `Chốt đang khóa`, và đúng dòng `Cho phép` có thời điểm của request SC-01 trong Nhật ký. |
+
+**Kết quả SC-01 đạt trên firmware M5.9 đang chạy.** Bằng chứng gồm nhận diện AS608, quyết định theo policy, telemetry hai trạng thái servo và quan sát chuyển động thật. Cửa vật lý giữ đóng theo bố trí nam châm. Phép thử xác minh servo, chưa đo cơ cấu chốt chịu tải. Có các response `GRANTED` khác mà log không ghép được với một lượt servo mới. Độ lặp của SC-01 và NFR-01/NFR-02 còn cần đo trong nhiều lượt có/không có reconnect. Các mốc nhận MQTT dùng cùng đồng hồ laptop và bỏ qua thời gian đầu ngón tay chạm cảm biến và thời gian trình duyệt render.
+
+### Vì sao các lượt trước bị từ chối hoặc chưa mở
+
+| Kết quả | Bằng chứng và điều kiện |
+| --- | --- |
+| `UNKNOWN_FINGERPRINT` | AS608 trả không tìm thấy (`fingerprint_id=null`) hoặc trả slot 4 đã có trên cảm biến nhưng Lab chưa có mapping. |
+| `NO_PERMISSION` | Slot 65 đã gắn với tài khoản. Các lượt trước `Allow` đi tới backend và bị từ chối đúng quyền cửa. |
+| `OUTSIDE_SCHEDULE` | Có `Allow` nhưng chưa có một lịch hiệu lực. Lịch tuần dùng `Asia/Ho_Chi_Minh`, biên `[start, end)`. |
+| `DEVICE_LOCKOUT` | Chuỗi từ chối đủ ngưỡng làm backend đặt cooldown. Đã có log từ chối trong cooldown và người dùng thấy LCD tạm khóa quét. |
+| `PENDING / SECOND_APPROVER_REQUIRED` | Sau `Allow` và lịch, `ELEVATED` vẫn yêu cầu hai người khác nhau. Cùng một user quét lại giữ đúng một approver. Khi hết hạn, backend trả `DUAL_APPROVAL_TIMEOUT`. |
+
+Mọi thay đổi phục vụ SC-01 đi qua API quản trị. Mã Policy Engine và các gate chống replay, hết hạn, sai phiên được dùng nguyên trạng. [API mode](tcp-lock-Backend/app/api/policy.py#L70) · [Rule backend](tcp-lock-Backend/app/engines/policy.py#L21) · [Quyết định truy cập](tcp-lock-Backend/app/services/policy.py#L65) · [Xử lý response trên ESP32](firmware/esp32-arduino/integrated/main/app.cpp#L260)
+
+## Đối chiếu và phạm vi khôi phục
+
+TV3 chạy một vòng Arduino `loop`. Firmware tích hợp tách UART AS608, FSM/ngoại vi và network để nhận policy, báo trạng thái và xử lý Exit khi AS608 đang chờ hai mẫu. Bảng phân biệt hành vi board M5.9 đã chạy với thay đổi trong ứng viên chờ nghiệm thu. [Vòng TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L1129) · [Ứng viên tích hợp](firmware/esp32-arduino/integrated/main/embedded.cpp)
+
+| Hạng mục | TV3 gốc | M5.9 trước review | Quyết định và ảnh hưởng |
+| --- | --- | --- | --- |
+| Khởi tạo | `runStartupCheck` kiểm I²C, AS608, PWM, reed/Exit, keypad và báo Serial. AS608 kiểm một lần. Buzzer được đưa về OFF trước/sau khi đặt OUTPUT. NVS có PIN cục bộ. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L1024) | Giới hạn quét I²C vào dải PCF8574/PCF8574A. AS608 task riêng và thử kết nối lại. Reed mở lúc boot không ra lệnh chốt. | Áp dụng lại nguyên tắc giữ buzzer ở mức OFF của TV3 bằng GPIO latch trước khi bật OUTPUT. Tiếp tục phát health và boot diagnostics, giữ chốt ở trạng thái chưa ra lệnh khi cửa mở lúc boot. Không đọc lại NVS PIN. [Khởi tạo](firmware/esp32-arduino/integrated/main/embedded.cpp#L285) |
+| LCD | Hai dòng 16 ký tự đệm và chỉ ghi dòng đổi. Thông báo có thời hạn rồi trả màn hình trạng thái. LCD có hướng dẫn giữ mở, khóa lại, lỗi, thao tác từ trong. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L198) | Dòng đầu `TCP Lock`, thông báo ghi dòng hai và có thể giữ tới lúc có thao tác mới. | Khôi phục cơ chế hai dòng, tránh chớp và trạng thái cửa/chốt, hướng dẫn từng bước, phản hồi Exit/tự khóa và cảnh báo cửa mở. Khi đã lưu mẫu LCD nhắc chờ app đối soát. [LCD](firmware/esp32-arduino/integrated/main/embedded.cpp#L40) |
+| Keypad/menu | `*` hủy, `#` xác nhận, chữ/số đi qua các menu PIN, enroll/xóa và `D` xem trạng thái hoặc khóa ngay. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L617) | `*` hiện hướng dẫn quét. Keypad dùng cùng pinout. | Giữ `*` nhắc quét, dùng `D` xem trạng thái và khôi phục âm phím cho hai phím này. Giữ khóa theo FSM. `D` chỉ xem trạng thái vì chưa nghiệm thu tác động của khóa thủ công lên lượt mở hợp lệ và egress. Các menu PIN/enroll/xóa ở thiết bị sẽ bỏ qua quyền và mapping nên để ngoài ứng viên. [Vòng điều khiển](firmware/esp32-arduino/integrated/main/embedded.cpp#L321) |
+| Nhận diện AS608 | UART2 57.600, `getImage`, `image2Tz`, `fingerFastSearch`. Ảnh mờ nhắc đặt lại, cần 200 ms không có ngón trước khi nhận chạm mới. Match mở trực tiếp. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L487) | Chuỗi tìm kiếm tương đương. Hai mẫu `NOFINGER` liên tiếp cho phép chạm mới. Ảnh chuyển mã lỗi không có lời nhắc. Match qua request/response hoặc policy offline hợp lệ. | Khôi phục khoảng nhấc tay ổn định 200 ms với poll 80 ms khi chờ nhấc, giữ poll quét thường 120 ms. Hiện lời nhắc đặt lại ảnh lỗi, chỉ gửi slot khi Match hoặc `null` khi tìm kiếm trả Not Found. [Task AS608](firmware/esp32-arduino/integrated/main/embedded.cpp#L243) |
+| Enrollment | Hai bộ đệm mẫu, nhấc tay sau mẫu đầu và chờ ít nhất 600 ms. Menu ghi bằng `storeModel`, dải quản trị 1–20, xóa/cập nhật đếm mẫu cục bộ. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L487) | Lệnh đã xác thực, nhận trong 5 giây, hoàn tất mặc định trong 60 giây, ReadIndexTable hai lần, Store có kiểm checksum, journal/proof, mapping và ACK đối soát. Một phản hồi `NOFINGER` đủ để chuyển mẫu. | Khôi phục nhịp nhấc sau mẫu đầu 600 ms và nhấc ổn định khi thử lại, giữ lời nhắc LCD đến khi sang bước. Giữ thủ tục kiểm slot, deadline, journal, proof và mapping của TV1/TV2. Chế độ xóa, ghi đè hoặc enroll trực tiếp nằm ngoài luồng được quản trị. [Enroll firmware](firmware/esp32-arduino/integrated/main/embedded.cpp#L165) · [Vòng đời](M5_ENROLLMENT_INTEGRATION_REPORT.md#đối-soát-và-idempotency) |
+| Servo và auto-lock | 0° khóa, 90° mở. Chờ 5 giây nếu cửa chưa mở. Khi cửa đã mở, đợi reed đóng 1,5 giây. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L356) | Cùng góc và khoảng chờ. FSM còn kiểm reed thô ngay trước khi ra lệnh khóa, và health PWM theo `attached()`. | Giữ hành vi và guard reed hiện có, dùng tên hằng đặt góc của TV3 và khôi phục phản hồi LCD. Chốt command và reed là hai trạng thái. Cần đo cơ khí riêng nếu dùng chốt chịu tải. [FSM](firmware/esp32-arduino/integrated/main/embedded.h#L14) |
+| Exit Button | GPIO5 active-low, debounce 40 ms, một lần mở cho mỗi lần nhấn, thoát menu cục bộ. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L426) | Cùng mức điện và debounce, độc lập mạng. Dùng thông báo chung của việc mở được cấp quyền. | Khôi phục thông báo `MO TU BEN TRONG` và âm xác nhận. Lượt thử vân tay dùng riêng AS608. Vẫn cần kiểm lối thoát khẩn cấp độc lập phần mềm trên cơ cấu cuối. [Exit](firmware/esp32-arduino/integrated/main/embedded.cpp#L321) |
+| Reed | GPIO4, nam châm xa là HIGH, debounce 60 ms. Chốt chờ đóng và xóa cảnh báo khi đóng. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L444) | Giữ polarity/debounce, gửi OPEN/CLOSED tách actuator. Giữ reed thô làm chặn khóa. | Giữ cách đọc và telemetry. Khôi phục LCD thông báo khi đóng và cảnh báo dừng. Việc tách `sensor_ok` AS608 khỏi chất lượng báo reed cần hợp đồng chung, giữ ngoài lượt này. [Reed trên board](firmware/esp32-arduino/integrated/main/embedded.cpp#L321) · [Xử lý báo cửa](tcp-lock-Backend/app/mqtt/bridge.py#L275) |
+| Buzzer và cảnh báo cửa mở lâu | Active-low. Nhịp phím 30 ms, thành công 130 ms, lỗi 3 nhịp 200/110 ms, lockout 3 nhịp 380/150 ms. Sau ngưỡng 5 phút, cảnh báo 7 nhịp 120/100 ms rồi nghỉ 4 giây, phản hồi thao tác ưu tiên. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L67) | Có tiếng đơn và cảnh báo lặp 250 ms mỗi giây sau 20 giây. Backend dùng ngưỡng 20 giây theo D17. | Khôi phục nhịp TV3 và LCD cảnh báo trong phạm vi 20 giây đã vận hành với TV1. Buzzer chạy theo `millis()` delta, không chặn loop và có test rollover. [Buzzer](firmware/esp32-arduino/integrated/main/embedded.h#L40) |
+| Lỗi cảm biến | Báo nối AS608 ở startup, ảnh mờ hướng dẫn nhấc tay, nhiều lỗi xử lý tại LCD/Serial. Một số lỗi tìm kiếm có thể đi vào bộ đếm fail TV3. | UART lỗi làm hạ `fingerprint_ok` và task thử verify lại. Health được báo về backend. Các tình huống enrollment có `SENSOR_UNAVAILABLE`, `SLOT_UNVERIFIED` và trạng thái bảo toàn slot. | Khôi phục hướng dẫn ảnh mờ và trạng thái `LOI AS608` trên LCD. Tiếp tục xử lý lỗi UART và kết quả giao dịch bằng lifecycle. Ảnh chưa chuyển được không được biến thành một lần thử quét sai. [AS608](firmware/esp32-arduino/integrated/main/embedded.cpp#L243) |
+| Lockout/cooldown và các FSM | 5 lỗi liên tiếp, 15 giây khóa cục bộ, LCD đếm ngược. `SystemState` phục vụ menu. Các cờ riêng giữ trạng thái cơ khí. [TV3](firmware/esp32-arduino/IoT_ESP32/IoT_ESP32.ino#L249) | Backend đếm theo cửa/time window, ESP32 theo policy và cooldown cục bộ khi offline. Các FSM mạng, cửa, enrollment và chờ quyết định chạy riêng. | Khôi phục nhịp cảnh báo lockout và lời nhắc. Countdown TV3 giả định bộ đếm cục bộ là nguồn quyết định. Muốn phục hồi countdown chính xác cần truyền thời điểm tin cậy đã áp dụng xuống UI thiết bị. Luồng grant/cooldown và topology task giữ theo nghiệp vụ. [Policy](tcp-lock-Backend/app/engines/policy.py#L21) · [Luồng offline](firmware/esp32-arduino/integrated/main/app.cpp#L297) |
+
+## AS608 · Slot 64, phạm vi và mẫu cũ
+
+- Sketch TV3 giới hạn **menu quản trị** ở slot 1–20. `fingerFastSearch()` là hàm thư viện khác với giới hạn đó. Ứng viên kiểm slot dương theo API, kiểm `slot < capacity`, lấy page `slot / 256` và bit `slot % 256` từ ReadIndexTable trước và ngay trước Store. Chưa xác minh đầu/cuối capacity hoặc số template vật lý của module bằng phép đọc riêng. [API Enrollment](docs/API_ENROLLMENT.md) · [ReadIndexTable](firmware/esp32-arduino/integrated/main/embedded.cpp#L140)
+- Adafruit Fingerprint 2.1.4 đã khóa có `fingerFastSearch()` gửi lệnh tìm từ `0x0000` với số lượng `0x00A3` (163 slot). Slot 64 và 65 nằm trong phạm vi đó. Bộ tìm theo `capacity` của thư viện là API khác. Phần vượt dải tìm nhanh cần kiểm trên module trước khi phê duyệt dùng slot cao. Ứng viên giữ thuật toán tìm TV3, chưa thay chế độ tìm kiếm của AS608.
+- Slot 64 đã có proof STORE và mapping. Sau đó thấy cả `fingerprint_id=null` và slot 4 chưa có mapping. Các quan sát này phù hợp với ảnh chưa khớp hoặc có mẫu tương tự/mẫu trùng sẵn, chưa đủ để khẳng định slot 4 là cùng ngón, nguyên nhân là chất lượng mẫu, hay thuật toán chọn mẫu cũ. Nhóm đã dùng một ngón khác ở slot 65 và nhận diện đúng. Hạn chế của cả hai firmware là kiểm chỗ trống đích hoặc tạo model hai mẫu, chưa kiểm trùng sinh trắc với tất cả slot khác. Không xóa, ghi đè hoặc gắn mẫu cũ với tài khoản trong lượt này. [Bằng chứng M5.9](M5_9_HARDWARE_INTEGRATION_REPORT.md#enrollment-trên-as608)
+- Kiểm tiếp bằng thử có giám sát từng ngón đã đồng ý, chỉ giữ slot quan sát và kết quả UART. Nếu cần quản lý mẫu trùng hoặc giới hạn slot cao, TV1/TV3 cần thống nhất quy trình kiểm trùng, outcome và đối soát trước khi thay firmware hoặc hợp đồng. Giữ template trên AS608.
+
+## Thông số cần TV1 và TV3 thống nhất
+
+| Thông số | TV3 | M5.9 và ứng viên | Đề xuất cần phê duyệt |
+| --- | --- | --- | --- |
+| Cửa mở quá lâu | 300 giây | 20 giây tại backend và firmware theo D17. DOCX yêu cầu cấu hình được | Thống nhất profile demo và vận hành. Sau khi chốt, dùng cùng nguồn cấu hình hoặc trường policy ký số có mặc định an toàn để backend và buzzer bắt đầu cùng ngưỡng. |
+| Sai liên tiếp | 5 lỗi liên tiếp, reset khi match cục bộ | 3 lỗi hợp lệ trong `(now−60 s, now]`. Backend quyết định theo lý do. Offline tích hợp có cửa sổ tương ứng. | Giữ D16 và phân loại lý do hiện tại. Nếu muốn cài đặt, thống nhất reset theo grant hợp lệ và nguồn cấu hình chung trước khi thay. |
+| Cooldown | 15 giây | 30 giây. Online theo backend, logic offline có bộ đếm riêng | Giữ 30 giây cho demo. Muốn thêm đếm ngược LCD thì dùng thời điểm cooldown đáng tin do policy/edge quyết định. |
+| Auto-lock và debounce | 5 giây khi cửa chưa mở, 1,5 giây sau đóng. Reed 60 ms và Exit 40 ms | Giữ cùng giá trị, khóa khi reed thô cũng đang đóng | Giữ mặc định gắn với cơ cấu. Nếu nhiều cửa cần giá trị khác nhau, xác minh cơ khí và kiểm biên trước khi cấu hình. |
+| Risk và Dual | Không có rule cộng điểm hoặc hai người | Risk trong 60 giây. Trọng số 2 cho vân tay lạ/user disabled/thiếu quyền, 1 cho ngoài lịch/hết quyền tạm, 3 cho cửa mở lâu. MEDIUM từ 3, HIGH từ 6. HIGH có thể nâng ELEVATED, chờ người thứ hai 30 giây | Giữ D16 và cửa sổ dual, kiểm ca đủ hai người trước nghiệm thu. |
+
+DOCX v1.1 quy định quyền và lịch tại BR-03, tách reed/chốt tại BR-07, cảnh báo/cooldown có cấu hình tại BR-09/10, giới hạn fail-secure tại BR-11/17, dual tại BR-13/14 và risk tại BR-15/16. Giữ giá trị demo theo `DECISIONS.md`. D04 ghi đề xuất cache một giờ, D20 và implementation chốt lease 120 giây. Lab dùng D20. [DOCX nghiệp vụ](docs/IoT_Smart_Access_Control_Nghiep_Vu_v1.1.docx) · [Quyết định](docs/DECISIONS.md) · [MQTT Contract](docs/MQTT_CONTRACT.md) · [Test Plan](docs/TEST_PLAN.md)
+
+## Phạm vi thay đổi và kiểm thử ứng viên
+
+- Source thay đổi gồm `integrated/main/embedded.cpp`, `embedded.h`, `integrated/main/CMakeLists.txt` (khai báo driver GPIO) và `integrated/tests/integration_test.cpp`. Firmware version `tcp-lock-tv3-compat` giúp nhận diện ứng viên trong heartbeat nếu được nạp. Sketch TV3 và dữ liệu AS608 được giữ. [Ngoại vi](firmware/esp32-arduino/integrated/main/embedded.cpp) · [Timing](firmware/esp32-arduino/integrated/main/embedded.h) · [Test](firmware/esp32-arduino/integrated/tests/integration_test.cpp)
+- Giữ đường Wi-Fi/provisioning, UTC Bootstrap HMAC, MQTT 5/TLS, telemetry và Dashboard, policy ký số, remote unlock, dual, enrollment receipt/reconciliation, offline journal và re-sync. GPIO, toolchain và phân vùng được đối chiếu với M5.9. Các điểm tích hợp chính là gate `authorize_intent`, refetch policy theo heartbeat, và `APPLIED` sau lưu/áp dụng. [Transport](firmware/esp32-arduino/transport-probe/main/iot_client.cpp) · [Điều phối ứng viên](firmware/esp32-arduino/integrated/main/app.cpp) · [Phân vùng](firmware/esp32-arduino/integrated/partitions.csv)
+
+### Kiểm thử và build
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| C++ host, GCC/G++ C++17 với `-Wall -Wextra -Werror -pedantic`, cJSON và OpenSSL | **129/129 PASS**. `integration_test` 57, `final_test` 16, `clock_test` 31 và `telemetry_test` 25. Năm ca mới kiểm nhịp còi, ưu tiên âm thao tác, dừng cảnh báo khi đóng, tràn `millis()` và chống quét lặp. |
+| Chrome Hardware Lab | **PASS** cho Dashboard ONLINE/chốt khóa và dòng Nhật ký có `GRANTED` đúng lượt SC-01. |
+| ESP32 build, ESP-IDF 5.5.2 và Arduino ESP32 3.3.5, dependency lock hiện có | `idf.py build`, `idf.py size`, `idf.py size-components` và giải mã bảng phân vùng đã tạo đủ đầu ra. Bash nhận thêm một ký tự CR ở cuối pipeline PowerShell và trả 127 sau khi đã xuất artifact. Bước xác minh PowerShell riêng trả 0 sau khi kiểm SHA-256 cả bốn file, offset trong manifest, chuỗi phiên bản và LCD mới trong app, kích thước và phân vùng. |
+| Nghiệm thu bản build mới | Chưa chạy trên board. Người dùng chọn giữ firmware M5.9 đang chạy. |
+
+Dùng Docker image ghim, `--pull never --network none`, thư viện TV3 trong cache và staging riêng. Artifact đợt đầu dùng để đối chiếu driver GPIO. Bản cuối đã so byte các file firmware sửa với staging trước khi biên dịch file ngoại vi. [Cách build](M5_5B_TO_M5_8_INTEGRATED_FIRMWARE_REPORT.md#17-kết-quả-build-và-bộ-nhớ)
+
+| App cuối | Giá trị |
+| --- | --- |
+| File | [`tcp_lock_integrated.bin`](firmware/esp32-arduino/integrated/build/tv3-compat-final-20261210-142317/tcp_lock_integrated.bin) |
+| SHA-256 | `f83627533644f2e869c304b9253ff64dccbf185a75d8a7d6b62dbd34d7245780` |
+| Kích thước | 1.073.024 byte. Factory 1.310.720 byte, còn 237.696 byte. |
+| Flash/partition | DIO / 40 MHz / 4 MiB. Bảng phân vùng bằng từng byte với artifact M5.9, SHA-256 `28024e431122fd109a1c3eae5c148512172fbb0bb0fa9ed77012ff50a1cd4216`. |
+| Dải nếu nạp app-only | App bắt đầu `0x10000`, dải sector `[0x10000, 0x116000)`. Bootloader, partition table và các vùng NVS/provision nằm ngoài dải. |
+
+Người dùng chọn **giữ app M5.9 đang chạy** sau khi SC-01 đã đạt. Ứng viên TV3 nằm trong thư mục artifact để dùng khi quyết định nghiệm thu. Khi duyệt nạp ở một lượt khác, xác nhận ngắt adapter, VIN và ngoại vi trước khi nối riêng USB và ghi app-only. Nghiệm thu lại trên adapter sau khi đấu theo sơ đồ TV3 gồm LCD, buzzer, `*`/`D`, Exit, reed/auto-lock, enrollment và một lượt SC-01 có đối chiếu. [Manifest SHA-256](firmware/esp32-arduino/integrated/build/tv3-compat-final-20261210-142317/SHA256SUMS) · [Quy trình nạp](docs/PREFLASH_M5_9.md)

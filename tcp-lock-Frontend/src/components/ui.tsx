@@ -20,6 +20,13 @@ export const reasonText: Record<string, string> = {
   POLICY_BLOCKED: 'Chính sách trên thiết bị chặn lệnh',
   POLICY_NOT_READY: 'Thiết bị chưa xác nhận chính sách',
   ENROLL_FAILED: 'Thiết bị báo đăng ký vân tay thất bại',
+  ENROLLMENT_TIMEOUT: 'Hết thời gian hoàn tất đăng ký',
+  ENROLLMENT_INTERRUPTED: 'Đăng ký bị gián đoạn',
+  SLOT_RECONCILIATION_REQUIRED: 'Cần đối soát slot trên cảm biến trước khi đăng ký',
+  SLOT_OCCUPIED: 'Cảm biến báo slot đã có mẫu vân tay',
+  SLOT_UNVERIFIED: 'Thiết bị chưa xác minh được slot còn trống',
+  SENSOR_UNAVAILABLE: 'Thiết bị không giao tiếp được với cảm biến vân tay',
+  SAMPLES_MISMATCH: 'Hai lần quét không khớp hoặc chất lượng mẫu không đủ',
   OFFLINE_POLICY_EXPIRED: 'Chính sách ngoại tuyến đã hết hạn',
   OFFLINE_POLICY_UNTRUSTED: 'Chữ ký chính sách ngoại tuyến không hợp lệ',
   OFFLINE_POLICY_MISSING: 'Thiếu chính sách ngoại tuyến',
@@ -50,6 +57,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export function CommandFeedback({ command, enrollment = false, simulated = true }: { command?: Command | null; enrollment?: boolean; simulated?: boolean }) {
   const text = command && {
     PENDING: enrollment ? (simulated ? 'Đang chờ thiết bị mô phỏng xác nhận vân tay…' : 'Đang chờ thiết bị xác nhận vân tay…') : simulated ? 'Đang chờ ACK mô phỏng…' : 'Đang chờ ACK thiết bị…',
+    ACCEPTED: simulated ? 'Thiết bị mô phỏng đang đăng ký vân tay…' : 'Đang đăng ký vân tay. Làm theo hướng dẫn trên thiết bị.',
     EXECUTED: enrollment ? (simulated ? 'Đã liên kết vân tay mô phỏng' : 'Đã liên kết vân tay') : simulated ? 'Đã nhận ACK thực thi mô phỏng' : 'Đã nhận ACK thực thi từ thiết bị',
     FAILED: 'Thao tác thất bại',
     TIMEOUT: 'Lệnh đã hết hạn',

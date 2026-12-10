@@ -13,6 +13,9 @@ __pycache__/
 *.pyc
 *.log
 *.sqlite*
+*.bin
+*.elf
+*.dump
 *.pem
 *.key
 *.p12

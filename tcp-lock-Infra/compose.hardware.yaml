@@ -1,0 +1,41 @@
+name: tcp-lock-hardware
+services:
+  postgres-hardware:
+    profiles: ["hardware"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tcp_lock_hardware
+      POSTGRES_USER: tcp_lock
+      POSTGRES_PASSWORD: ${TCP_LOCK_HARDWARE_DB_PASSWORD:?Run init-hardware-env.py first}
+    ports:
+      - "127.0.0.1:55436:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tcp_lock -d tcp_lock_hardware"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  mosquitto-hardware:
+    profiles: ["hardware"]
+    image: eclipse-mosquitto:2.0.22
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        install -o mosquitto -g mosquitto -m 0600 /etc/tcp-lock/roles.json /run/tcp-lock/roles.json
+        exec mosquitto -c /etc/tcp-lock/mosquitto.conf
+    ports:
+      - "127.0.0.1:18886:1883"
+    volumes:
+      - ./mosquitto/hardware.conf:/etc/tcp-lock/mosquitto.conf:ro
+      - type: bind
+        source: ../.env.hardware-mqtt.json
+        target: /etc/tcp-lock/roles.json
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /run/tcp-lock
+volumes:
+  pgdata:

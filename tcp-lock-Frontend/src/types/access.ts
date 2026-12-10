@@ -1,6 +1,6 @@
 export type Mode = 'NORMAL' | 'ELEVATED' | 'LOCKDOWN'
 export type Outcome = 'success' | 'failure' | 'timeout'
-export type Status = 'PENDING' | 'EXECUTED' | 'FAILED' | 'TIMEOUT' | 'DENIED'
+export type Status = 'PENDING' | 'ACCEPTED' | 'EXECUTED' | 'FAILED' | 'TIMEOUT' | 'DENIED'
 export interface Command {
   id: string
   status: Status
