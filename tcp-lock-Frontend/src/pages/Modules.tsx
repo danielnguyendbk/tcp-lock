@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Fingerprint, Plus, Wifi } from 'lucide-react'
+import { ChevronRight, Fingerprint, Hash, Plus, Wifi } from 'lucide-react'
 import { Badge, CommandFeedback, Empty, Form, Heading, Modal, Notice, reasonText } from '../components/ui'
 import { EventList } from './Dashboard'
 import type { MockAccess } from '../mocks/access'
@@ -46,6 +46,8 @@ interface ModuleProps {
 
 export function Modules({ page, data, service, simulator, now, browserOnline }: ModuleProps) {
   const [editing, setEditing] = useState<Person>()
+  const [removingFingerprint, setRemovingFingerprint] = useState<number>()
+  const [removingPin, setRemovingPin] = useState<string>()
   const [formOpen, setFormOpen] = useState(false)
   const [scheduledUser, setScheduledUser] = useState('')
   const [scheduleId, setScheduleId] = useState('')
@@ -57,6 +59,7 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
   const { door, people } = data
   const name = (id: string) => people.find(person => person.id === id)?.name ?? id
   const peopleWithAccess = people.filter(person => data.permissions.some(item => item.userId === person.id && item.allow))
+  const uartFingerprint = /^(as608-esp32\/|wokwi-esp32\/as608-)/.test(door.firmware ?? '')
   const pendingEnroll = data.enrollment?.status === 'PENDING'
   const deviceOnline = door.online && browserOnline && !data.stale
   const selectedSchedule = data.schedules.find(item => simulator ? item.userId === scheduledUser : item.id === scheduleId)
@@ -90,7 +93,7 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
   }
 
   const refreshAction = service.refresh && <button className="secondary" disabled={deleting} onClick={() => { void runAction(() => service.refresh!()) }}>Làm mới</button>
-  const tempUsers = people.filter(person => person.active && data.fingerprints.some(fp => fp.userId === person.id))
+  const tempUsers = people.filter(person => person.active && (data.fingerprints.some(fp => fp.userId === person.id) || (data.pins ?? []).some(pin => pin.userId === person.id)))
   const mutationFeedback = mutationError && <p className="padded form-error" role="alert">{mutationError}</p>
 
   switch (page) {
@@ -137,16 +140,58 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
       return <><Heading title="Vân tay" description={door.name + ' · ' + door.deviceId} />
         <div className="module-grid">
           <section className="panel"><div className="section-head"><h2>Vân tay đã liên kết</h2><Fingerprint size={20} aria-hidden /></div>
-            <List empty="Chưa liên kết vân tay.">{data.fingerprints.map(fp => <Row key={fp.deviceId + fp.slot} title={name(fp.userId)} meta={'ID ' + fp.slot + ' · ' + fp.deviceId} />)}</List>
+            <List empty="Chưa liên kết vân tay.">{data.fingerprints.map(fp => <Row key={fp.deviceId + fp.slot} title={name(fp.userId)} meta={'ID ' + fp.slot + ' · ' + fp.deviceId}>
+              {uartFingerprint && service.deleteFingerprint && <button className="secondary"
+                disabled={!deviceOnline || pendingEnroll || deleting || data.command?.status === 'PENDING'}
+                onClick={() => { setMutationError(''); setRemovingFingerprint(fp.slot) }}>Xóa</button>}
+            </Row>)}</List>
           </section>
+          {removingFingerprint !== undefined && <Modal title="Xác nhận xóa vân tay"
+            onClose={() => { if (!deleting) setRemovingFingerprint(undefined) }}>
+            <p>Xóa ID {removingFingerprint} trên cảm biến và gỡ liên kết sau ACK.</p>
+            {mutationFeedback}
+            <div className="dialog-actions"><button className="secondary" disabled={deleting}
+              onClick={() => setRemovingFingerprint(undefined)}>Hủy</button>
+              <button className="danger" disabled={deleting || !deviceOnline || pendingEnroll}
+                onClick={() => { void runAction(async () => {
+                  await service.deleteFingerprint?.(removingFingerprint)
+                  setRemovingFingerprint(undefined)
+                }) }}>Xóa vân tay</button></div>
+          </Modal>}
           <section className="panel padded"><h2>Đăng ký vân tay</h2><p>{simulator || door.virtual ? 'Chọn người dùng và ID trên cảm biến mô phỏng.' : 'Chọn người dùng và ID vị trí trên cảm biến.'} Liên kết xuất hiện sau khi thiết bị xác nhận.</p>
             <Form label="Bắt đầu đăng ký" disabled={!deviceOnline || pendingEnroll || data.command?.status === 'PENDING'} submit={values => service.enroll(field(values, 'user'), Number(values.get('slot')))}>
               <UserSelect people={people.filter(person => person.active)} /><label>ID vân tay<input type="number" name="slot" min="1" max="65535" step="1" required /></label>
             </Form>
             {!deviceOnline && <Notice>Đăng ký cần kết nối thiết bị đang hoạt động.</Notice>}
-            <CommandFeedback command={data.enrollment} enrollment simulated={Boolean(simulator || door.virtual)} />
+            {uartFingerprint && <Notice>AS608 yêu cầu đặt, nhấc và đặt lại cùng ngón tay theo LCD trong 60 giây.</Notice>}
+            <CommandFeedback command={data.enrollment} enrollment={data.enrollment?.kind !== 'DELETE_FINGERPRINT'} simulated={Boolean(simulator || door.virtual)} />
           </section>
         </div>
+      </>
+    case 'pins':
+      return <><Heading title="Mã PIN" description={door.name + ' · PIN 4–8 chữ số được băm HMAC, không lưu bản rõ.'} action={refreshAction} />
+        {mutationFeedback}
+        <div className="module-grid">
+          <section className="panel"><div className="section-head"><h2>Người dùng đã đặt PIN</h2><Hash size={20} aria-hidden /></div>
+            <List empty="Chưa có người dùng nào đặt mã PIN.">{(data.pins ?? []).map(pin => <Row key={pin.userId} title={name(pin.userId)} meta={door.name + ' · Cập nhật ' + stamp(pin.updatedAt)}>
+              {service.removePin && <button className="secondary" disabled={deleting} onClick={() => { setMutationError(''); setRemovingPin(pin.userId) }}>Gỡ</button>}
+            </Row>)}</List>
+          </section>
+          <section className="panel padded"><h2>Cấp / Đổi mã PIN</h2><p>Gán mã PIN riêng theo cửa. Thiết bị dùng HMAC-SHA256 để xác thực trực tuyến và ngoại tuyến.</p>
+            <Form label="Lưu mã PIN" submit={values => service.savePin!(field(values, 'user'), field(values, 'pin'))}>
+              <UserSelect people={people.filter(person => person.active)} />
+              <label>Mã PIN (4–8 chữ số)<input type="password" inputMode="numeric" pattern="\d{4,8}" minLength={4} maxLength={8} autoComplete="new-password" name="pin" required /></label>
+            </Form>
+            <Notice>Trên bàn phím 4×4: bấm số 0–9, bấm * để xóa 1 ký tự, bấm # để gửi, bấm A–D để xóa toàn bộ.</Notice>
+          </section>
+        </div>
+        {removingPin && <Modal title="Xác nhận gỡ mã PIN" onClose={() => { if (!deleting) setRemovingPin(undefined) }}>
+          <p>Gỡ mã PIN của {name(removingPin)} tại {door.name}?</p>
+          {mutationFeedback}
+          <div className="dialog-actions"><button className="secondary" disabled={deleting} onClick={() => setRemovingPin(undefined)}>Hủy</button>
+            <button className="danger" disabled={deleting} onClick={() => { void runAction(async () => { await service.removePin?.(removingPin); setRemovingPin(undefined) }) }}>Gỡ mã PIN</button>
+          </div>
+        </Modal>}
       </>
     case 'permissions':
       return <><Heading title="Phân quyền" description={door.name + ' · Từ chối được ưu tiên khi kiểm tra quyền.'} />
@@ -193,7 +238,7 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
               {!grant.revoked && now <= Date.parse(grant.end) && <button className="secondary" disabled={deleting} onClick={() => { void runAction(() => service.revokeTemporary(grant.id)) }}>Thu hồi</button>}
             </Row>
           })}</List>
-        </section><section className="panel padded"><h2>Cấp quyền tạm thời</h2>{!tempUsers.length && <Notice>Cần người dùng đang hoạt động với vân tay đã liên kết trên thiết bị.</Notice>}<Form disabled={!tempUsers.length} submit={values => service.saveTemporary(field(values, 'user'), utc(field(values, 'start')), utc(field(values, 'end')))}>
+        </section><section className="panel padded"><h2>Cấp quyền tạm thời</h2>{!tempUsers.length && <Notice>Cần người dùng đang hoạt động với vân tay hoặc mã PIN đã thiết lập.</Notice>}<Form disabled={!tempUsers.length} submit={values => service.saveTemporary(field(values, 'user'), utc(field(values, 'start')), utc(field(values, 'end')))}>
           <UserSelect people={tempUsers} /><label>Bắt đầu<input type="datetime-local" name="start" required /></label><label>Hết hạn<input type="datetime-local" name="end" required /></label>
         </Form></section></div>
       </>
@@ -243,6 +288,9 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
           {!door.online && <Notice>Dữ liệu cũ · Các thao tác cảm biến đang tạm dừng.</Notice>}
           <Form label="Quét vân tay mẫu" disabled={!door.online} submit={values => simulator.scan(Number(field(values, 'slot')))}>
             <label>Vân tay<select name="slot">{data.fingerprints.map(fp => <option key={fp.slot} value={fp.slot}>{'ID ' + fp.slot + ' · ' + name(fp.userId)}</option>)}<option value="0">Vân tay lạ</option></select></label>
+          </Form>
+          <Form label="Mở bằng mã PIN mẫu" disabled={!door.online} submit={values => simulator.submitPin(field(values, 'pin'))}>
+            <label>Mã PIN (4–8 chữ số)<input type="password" inputMode="numeric" pattern="\d{4,8}" minLength={4} maxLength={8} name="pin" defaultValue="1234" required /></label>
           </Form>
           {data.approval && <Notice>Chờ người thứ hai xác nhận · {Math.max(0, Math.ceil((data.approval.expiry - now) / 1000))} giây</Notice>}
         </section><section className="panel padded"><h2>Phản hồi cho yêu cầu tiếp theo</h2>

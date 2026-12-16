@@ -6,10 +6,14 @@ from sqlalchemy.orm import Session
 from app.models.policy import DoorSecurity, DualSession, RiskEvent, SecurityAlert, TemporaryAccess
 
 ALERT_TITLES = {
+    "DOOR_OPEN_WHILE_LOCKED": "Cửa mở khi chốt đang khóa",
     "DOOR_LEFT_OPEN": "Cửa mở quá lâu",
     "MULTIPLE_FAILED_ATTEMPTS": "Nhiều lần quét không hợp lệ",
     "RISK_MEDIUM": "Rủi ro mức trung bình",
     "RISK_HIGH": "Rủi ro mức cao",
+    "TAILGATING_SUSPECTED": "Nghi vấn đi ké qua cửa",
+    "LOITERING_SUSPECTED": "Phát hiện đứng lâu trước cửa",
+    "CAMERA_OFFLINE": "Camera AI mất kết nối",
 }
 
 

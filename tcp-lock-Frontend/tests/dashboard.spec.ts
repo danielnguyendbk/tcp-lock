@@ -90,3 +90,15 @@ test('manifest hợp lệ và app shell PWA tải lại khi ngoại tuyến', as
   await expect(page.getByText('Trình duyệt ngoại tuyến.', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Yêu cầu mở khóa mô phỏng' })).toBeDisabled()
 })
+
+test('trang Giám sát AI hiển thị 5 phân khu và mô phỏng sự kiện tổng hợp trên mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enterDemo(page, '/ai')
+  await expect(page.getByRole('heading', { name: 'Giám sát AI Edge' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.getByRole('tab', { name: 'Điều khiển mô phỏng' }).click()
+  await page.getByRole('button', { name: 'Bơm Tailgating (2 người)' }).click()
+  await page.getByRole('tab', { name: 'Sự kiện AI' }).click()
+  await expect(page.getByText('Synthetic Simulation').first()).toBeVisible()
+  await expect(page.getByText('Phát hiện đi theo (số người vào vượt ngưỡng)')).toBeVisible()
+})

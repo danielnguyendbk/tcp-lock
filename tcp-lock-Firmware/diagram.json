@@ -4,24 +4,24 @@
   "editor": "wokwi",
   "parts": [
     {
-      "type": "board-esp32-devkit-c-v4",
+      "type": "wokwi-esp32-devkit-v1",
       "id": "esp",
-      "top": 0,
+      "top": 35,
       "left": 0,
       "attrs": {}
     },
     {
       "type": "wokwi-servo",
       "id": "servo",
-      "top": 30,
-      "left": 235,
+      "top": 3,
+      "left": 230,
       "attrs": {}
     },
     {
       "type": "wokwi-buzzer",
       "id": "buzzer",
-      "top": 146,
-      "left": 244,
+      "top": 120,
+      "left": 240,
       "attrs": {
         "volume": "0.3"
       }
@@ -29,15 +29,15 @@
     {
       "type": "wokwi-slide-switch",
       "id": "reed",
-      "top": 235,
-      "left": -170,
+      "top": 263,
+      "left": -137,
       "attrs": {}
     },
     {
       "type": "wokwi-pushbutton",
       "id": "slot12",
-      "top": 2,
-      "left": -168,
+      "top": 4,
+      "left": -157,
       "attrs": {
         "color": "green",
         "label": "Slot 12"
@@ -46,8 +46,8 @@
     {
       "type": "wokwi-pushbutton",
       "id": "slot13",
-      "top": 72,
-      "left": -168,
+      "top": 66,
+      "left": -157,
       "attrs": {
         "color": "blue",
         "label": "Slot 13"
@@ -56,23 +56,146 @@
     {
       "type": "wokwi-pushbutton",
       "id": "unknown",
-      "top": 142,
-      "left": -168,
+      "top": 128,
+      "left": -157,
       "attrs": {
         "color": "red",
         "label": "Unknown"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "exit",
+      "top": 190,
+      "left": -157,
+      "attrs": {
+        "color": "yellow",
+        "label": "Exit"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "locked",
+      "top": 228,
+      "left": 198,
+      "attrs": {
+        "color": "red",
+        "label": "Locked"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "unlocked",
+      "top": 228,
+      "left": 298,
+      "attrs": {
+        "color": "green",
+        "label": "Unlocked"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rlock",
+      "top": 275,
+      "left": 160,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "runlock",
+      "top": 310,
+      "left": 258,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "input_label",
+      "left": -163,
+      "top": -37,
+      "attrs": {
+        "text": "INPUTS"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "cpu_label",
+      "left": -7,
+      "top": -5,
+      "attrs": {
+        "text": "ESP32 DevKit V1"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "output_label",
+      "left": 227,
+      "top": -37,
+      "attrs": {
+        "text": "OUTPUTS"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "servo_label",
+      "left": 238,
+      "top": 67,
+      "attrs": {
+        "text": "Latch servo"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "buzzer_label",
+      "left": 238,
+      "top": 184,
+      "attrs": {
+        "text": "Alarm buzzer"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "reed_label",
+      "left": -157,
+      "top": 300,
+      "attrs": {
+        "text": "Door sensor"
+      }
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd",
+      "top": -155,
+      "left": -20,
+      "attrs": {
+        "pins": "i2c",
+        "i2cAddress": "0x27",
+        "background": "blue",
+        "color": "white"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lcd_label",
+      "top": -178,
+      "left": -20,
+      "attrs": {
+        "text": "LCD 1602 I2C"
       }
     }
   ],
   "connections": [
     [
-      "esp:18",
+      "esp:D18",
       "servo:PWM",
       "orange",
       []
     ],
     [
-      "esp:5V",
+      "esp:VIN",
       "servo:V+",
       "red",
       []
@@ -84,9 +207,9 @@
       []
     ],
     [
-      "esp:26",
+      "esp:D26",
       "buzzer:2",
-      "purple",
+      "orange",
       []
     ],
     [
@@ -96,9 +219,9 @@
       []
     ],
     [
-      "esp:27",
+      "esp:D27",
       "reed:2",
-      "yellow",
+      "blue",
       []
     ],
     [
@@ -108,19 +231,22 @@
       []
     ],
     [
-      "esp:32",
+      "esp:D32",
       "slot12:1.l",
-      "green",
+      "blue",
       []
     ],
     [
       "esp:GND.2",
       "slot12:2.l",
       "black",
-      []
+      [
+        "*",
+        "h-26"
+      ]
     ],
     [
-      "esp:33",
+      "esp:D33",
       "slot13:1.l",
       "blue",
       []
@@ -129,30 +255,111 @@
       "esp:GND.2",
       "slot13:2.l",
       "black",
-      []
+      [
+        "*",
+        "h-26"
+      ]
     ],
     [
-      "esp:25",
+      "esp:D14",
       "unknown:1.l",
-      "red",
+      "blue",
       []
     ],
     [
       "esp:GND.2",
       "unknown:2.l",
       "black",
-      []
+      [
+        "*",
+        "h-26"
+      ]
     ],
     [
-      "esp:TX",
+      "esp:TX0",
       "$serialMonitor:RX",
       "",
       []
     ],
     [
-      "esp:RX",
+      "esp:RX0",
       "$serialMonitor:TX",
       "",
+      []
+    ],
+    [
+      "esp:D23",
+      "exit:1.l",
+      "blue",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "exit:2.l",
+      "black",
+      [
+        "*",
+        "h-26"
+      ]
+    ],
+    [
+      "esp:D19",
+      "rlock:1",
+      "green",
+      []
+    ],
+    [
+      "rlock:2",
+      "locked:A",
+      "green",
+      []
+    ],
+    [
+      "locked:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D25",
+      "runlock:1",
+      "green",
+      []
+    ],
+    [
+      "runlock:2",
+      "unlocked:A",
+      "green",
+      []
+    ],
+    [
+      "unlocked:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D21",
+      "lcd:SDA",
+      "blue",
+      []
+    ],
+    [
+      "esp:D22",
+      "lcd:SCL",
+      "purple",
+      []
+    ],
+    [
+      "esp:VIN",
+      "lcd:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "lcd:GND",
+      "black",
       []
     ]
   ],

@@ -1,4 +1,4 @@
 [wokwi]
 version = 1
-firmware = 'wokwi/flasher_args.json'
+firmware = '.pio/build/wokwi-esp32/firmware.merged.bin'
 elf = '.pio/build/wokwi-esp32/firmware.elf'

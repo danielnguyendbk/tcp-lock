@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "author": "TCP Lock",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 35,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo",
+      "top": 3,
+      "left": 230,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 120,
+      "left": 240,
+      "attrs": {
+        "volume": "0.3"
+      }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "reed",
+      "top": 263,
+      "left": -137,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "exit",
+      "top": 190,
+      "left": -157,
+      "attrs": {
+        "color": "yellow",
+        "label": "Exit"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "locked",
+      "top": 228,
+      "left": 198,
+      "attrs": {
+        "color": "red",
+        "label": "Locked"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "unlocked",
+      "top": 228,
+      "left": 298,
+      "attrs": {
+        "color": "green",
+        "label": "Unlocked"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rlock",
+      "top": 275,
+      "left": 160,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "runlock",
+      "top": 310,
+      "left": 258,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "input_label",
+      "left": -163,
+      "top": -37,
+      "attrs": {
+        "text": "INPUTS"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "cpu_label",
+      "left": -7,
+      "top": -5,
+      "attrs": {
+        "text": "ESP32 DevKit V1"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "output_label",
+      "left": 227,
+      "top": -37,
+      "attrs": {
+        "text": "OUTPUTS"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "servo_label",
+      "left": 238,
+      "top": 67,
+      "attrs": {
+        "text": "Latch servo"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "buzzer_label",
+      "left": 238,
+      "top": 184,
+      "attrs": {
+        "text": "Alarm buzzer"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "reed_label",
+      "left": -157,
+      "top": 300,
+      "attrs": {
+        "text": "Door sensor"
+      }
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd",
+      "top": -155,
+      "left": -20,
+      "attrs": {
+        "pins": "i2c",
+        "i2cAddress": "0x27",
+        "background": "blue",
+        "color": "white"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lcd_label",
+      "top": -178,
+      "left": -20,
+      "attrs": {
+        "text": "LCD 1602 I2C"
+      }
+    },
+    {
+      "type": "chip-as608",
+      "id": "as608",
+      "top": 50,
+      "left": -177,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "as608_label",
+      "top": 24,
+      "left": -180,
+      "attrs": {
+        "text": "AS608 UART"
+      }
+    },
+    {
+      "type": "wokwi-membrane-keypad",
+      "id": "keypad",
+      "top": 350,
+      "left": -175,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "keypad_label",
+      "top": 326,
+      "left": -175,
+      "attrs": {
+        "text": "Keypad 4x4 (PIN)"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:D18",
+      "servo:PWM",
+      "orange",
+      []
+    ],
+    [
+      "esp:VIN",
+      "servo:V+",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "servo:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D26",
+      "buzzer:2",
+      "orange",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "buzzer:1",
+      "black",
+      []
+    ],
+    [
+      "esp:D27",
+      "reed:2",
+      "blue",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "reed:1",
+      "black",
+      []
+    ],
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "esp:D23",
+      "exit:1.l",
+      "blue",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "exit:2.l",
+      "black",
+      [
+        "*",
+        "h-26"
+      ]
+    ],
+    [
+      "esp:D19",
+      "rlock:1",
+      "green",
+      []
+    ],
+    [
+      "rlock:2",
+      "locked:A",
+      "green",
+      []
+    ],
+    [
+      "locked:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D25",
+      "runlock:1",
+      "green",
+      []
+    ],
+    [
+      "runlock:2",
+      "unlocked:A",
+      "green",
+      []
+    ],
+    [
+      "unlocked:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D21",
+      "lcd:SDA",
+      "blue",
+      []
+    ],
+    [
+      "esp:D22",
+      "lcd:SCL",
+      "purple",
+      []
+    ],
+    [
+      "esp:VIN",
+      "lcd:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "lcd:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:TX2",
+      "as608:RX",
+      "blue",
+      []
+    ],
+    [
+      "esp:RX2",
+      "as608:TX",
+      "purple",
+      []
+    ],
+    [
+      "esp:3V3",
+      "as608:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "as608:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D4",
+      "keypad:R1",
+      "cyan",
+      []
+    ],
+    [
+      "esp:D5",
+      "keypad:R2",
+      "cyan",
+      []
+    ],
+    [
+      "esp:D15",
+      "keypad:R3",
+      "cyan",
+      []
+    ],
+    [
+      "esp:D2",
+      "keypad:R4",
+      "cyan",
+      []
+    ],
+    [
+      "esp:D32",
+      "keypad:C1",
+      "orange",
+      []
+    ],
+    [
+      "esp:D33",
+      "keypad:C2",
+      "orange",
+      []
+    ],
+    [
+      "esp:D14",
+      "keypad:C3",
+      "orange",
+      []
+    ],
+    [
+      "esp:D13",
+      "keypad:C4",
+      "orange",
+      []
+    ]
+  ],
+  "serialMonitor": {
+    "display": "always",
+    "newline": "lf"
+  },
+  "dependencies": {}
+}

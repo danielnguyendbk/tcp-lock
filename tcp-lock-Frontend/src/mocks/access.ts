@@ -11,6 +11,7 @@ export class MockAccess implements AccessService {
   private failures: number[] = []
   private commandOutcome: Outcome = 'success'
   private enrollmentOutcome: Outcome = 'success'
+  private pinSecrets = new Map<string, string>([['an', '1234']])
 
   read = () => this.state
   subscribe = (listener: () => void) => {
@@ -28,9 +29,9 @@ export class MockAccess implements AccessService {
     this.patch({ audit: [{ id: crypto.randomUUID(), at: this.at(), action, target }, ...this.state.audit] })
   }
 
-  private event(actor: string, result: Event['result'], reason: string) {
+  private event(actor: string, result: Event['result'], reason: string, authMethod: Event['authMethod'] = 'FINGERPRINT') {
     this.patch({ events: [{
-      id: crypto.randomUUID(), at: this.at(), doorId: this.state.door.id, actor, result, reason,
+      id: crypto.randomUUID(), at: this.at(), doorId: this.state.door.id, actor, result, reason, authMethod,
     }, ...this.state.events] })
   }
 
@@ -161,10 +162,32 @@ export class MockAccess implements AccessService {
   }
 
   saveTemporary(userId: string, start: string, end: string) {
-    if (!this.state.people.some(person => person.id === userId && person.active) || !this.state.fingerprints.some(fp => fp.userId === userId)) throw new Error('Chọn người dùng đang hoạt động và có vân tay.')
+    if (!this.state.people.some(person => person.id === userId && person.active) ||
+      (!this.state.fingerprints.some(fp => fp.userId === userId) && !(this.state.pins ?? []).some(pin => pin.userId === userId))) {
+      throw new Error('Chọn người dùng đang hoạt động và có vân tay hoặc mã PIN.')
+    }
     if (!Number.isFinite(Date.parse(start)) || !(Date.parse(start) < Date.parse(end))) throw new Error('Thời điểm hết hạn phải sau lúc bắt đầu.')
     this.patch({ temporary: [...this.state.temporary, { id: crypto.randomUUID(), userId, start, end, revoked: false }] })
     this.audit('CẤP QUYỀN TẠM THỜI', userId)
+  }
+
+  savePin(userId: string, pin: string) {
+    const trimmed = pin.trim()
+    if (!this.state.people.some(person => person.id === userId && person.active)) throw new Error('Chọn người dùng đang hoạt động.')
+    if (!/^\d{4,8}$/.test(trimmed)) throw new Error('Mã PIN phải gồm 4–8 chữ số.')
+    for (const [owner, existing] of this.pinSecrets.entries()) {
+      if (owner !== userId && existing === trimmed) throw new Error('Mã PIN này đã được người khác sử dụng.')
+    }
+    this.pinSecrets.set(userId, trimmed)
+    const rest = (this.state.pins ?? []).filter(item => item.userId !== userId)
+    this.patch({ pins: [...rest, { userId, doorId: this.state.door.id, updatedAt: this.at() }] })
+    this.audit('PIN_SET', userId)
+  }
+
+  removePin(userId: string) {
+    this.pinSecrets.delete(userId)
+    this.patch({ pins: (this.state.pins ?? []).filter(item => item.userId !== userId) })
+    this.audit('PIN_REMOVED', userId)
   }
 
   revokeTemporary(id: string) {
@@ -184,10 +207,10 @@ export class MockAccess implements AccessService {
     this.audit('ĐỔI CHÍNH SÁCH BẢO MẬT', mode + (dual ? ' · DUAL_APPROVAL' : ''))
   }
 
-  private scanBlock(person: Person | undefined, now: number) {
+  private scanBlock(person: Person | undefined, now: number, unknownReason = 'UNKNOWN_FINGERPRINT') {
     const { door, permissions, schedules, temporary } = this.state
     if (door.mode === 'LOCKDOWN') return 'LOCKDOWN_ACTIVE'
-    if (!person) return 'UNKNOWN_FINGERPRINT'
+    if (!person) return unknownReason
     if (!person.active) return 'USER_DISABLED'
     const permission = permissions.find(item => item.userId === person.id)
     if (permission?.allow === false) return 'NO_PERMISSION'
@@ -201,14 +224,13 @@ export class MockAccess implements AccessService {
     return undefined
   }
 
-  scan(slot: number) {
-    const { door, fingerprints, people, approval } = this.state
+  private authorizePerson(person: Person | undefined, unknownReason: string, authMethod: Event['authMethod']) {
+    const { door, people, approval } = this.state
     if (!door.online) return
     const now = Date.now()
-    const person = people.find(item => item.id === fingerprints.find(fp => fp.deviceId === door.deviceId && fp.slot === slot)?.userId)
-    const deny = this.scanBlock(person, now)
+    const deny = this.scanBlock(person, now, unknownReason)
     if (deny || !person) {
-      this.event(person?.name ?? 'Chưa xác định', 'DENIED', deny ?? 'UNKNOWN_FINGERPRINT')
+      this.event(person?.name ?? 'Chưa xác định', 'DENIED', deny ?? unknownReason, authMethod)
       this.failures = [...this.failures.filter(at => now - at < 60_000), now]
       if (this.failures.length >= 3) this.alert('Nhiều lần quét không hợp lệ', 'MULTIPLE_FAILED_ATTEMPTS')
       return
@@ -219,23 +241,40 @@ export class MockAccess implements AccessService {
       if (!approval || approval.expiry <= now || !first || this.scanBlock(first, now)) {
         const pending = { userId: person.id, expiry: now + 30_000 }
         this.patch({ approval: pending })
-        this.event(actor, 'PENDING', 'SECOND_APPROVER_REQUIRED')
+        this.event(actor, 'PENDING', 'SECOND_APPROVER_REQUIRED', authMethod)
         setTimeout(() => {
           if (this.state.approval !== pending) return
           this.patch({ approval: undefined })
-          this.event(actor, 'DENIED', 'DUAL_APPROVAL_TIMEOUT')
+          this.event(actor, 'DENIED', 'DUAL_APPROVAL_TIMEOUT', authMethod)
         }, 30_000)
         return
       }
       if (first.id === person.id) {
-        this.event(actor, 'PENDING', 'SECOND_APPROVER_REQUIRED')
+        this.event(actor, 'PENDING', 'SECOND_APPROVER_REQUIRED', authMethod)
         return
       }
       actor = first.name + ' + ' + person.name
       this.patch({ approval: undefined })
     }
     this.failures = []
-    this.event(actor, 'GRANTED', 'ACCESS_GRANTED')
+    this.event(actor, 'GRANTED', 'ACCESS_GRANTED', authMethod)
     this.actuate()
+  }
+
+  scan(slot: number) {
+    const { door, fingerprints, people } = this.state
+    const person = people.find(item => item.id === fingerprints.find(fp => fp.deviceId === door.deviceId && fp.slot === slot)?.userId)
+    this.authorizePerson(person, 'UNKNOWN_FINGERPRINT', 'FINGERPRINT')
+  }
+
+  submitPin(pin: string) {
+    const trimmed = pin.trim()
+    if (!/^\d{4,8}$/.test(trimmed)) throw new Error('Mã PIN phải gồm 4–8 chữ số.')
+    let matchedUserId: string | undefined
+    for (const [owner, secret] of this.pinSecrets.entries()) {
+      if (secret === trimmed) { matchedUserId = owner; break }
+    }
+    const person = matchedUserId ? this.state.people.find(item => item.id === matchedUserId) : undefined
+    this.authorizePerson(person, 'UNKNOWN_PIN', 'PIN')
   }
 }

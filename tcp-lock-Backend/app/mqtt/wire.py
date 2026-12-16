@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime
 from hashlib import sha256
 from hmac import new
@@ -11,6 +12,25 @@ from pydantic import AwareDatetime, BaseModel, Field, StrictBool
 PREFIX = "iot/v1/devices"
 MAX_PACKET = 65536
 MAX_SLOT = 65535
+PIN_PATTERN = re.compile(r"^\d{4,8}$")
+
+
+def pin_hmac_key() -> bytes:
+    value = environ.get("TCP_LOCK_MQTT_POLICY_KEY")
+    if value:
+        raw = value.encode("utf-8")
+        if len(raw) < 24:
+            raise ValueError("MQTT policy key is too short")
+        return raw
+    if environ.get("TCP_LOCK_MQTT_ENABLED") == "1" or environ.get("APP_ENV") == "production":
+        raise RuntimeError("TCP_LOCK_MQTT_POLICY_KEY is required")
+    return b"tcp-lock-local-pin-dev-fallback"
+
+
+def compute_pin_digest(pin: str, key: bytes | None = None) -> str:
+    if not PIN_PATTERN.fullmatch(pin):
+        raise ValueError("PIN must be 4 to 8 digits")
+    return new(key or pin_hmac_key(), f"pin:{pin}".encode("utf-8"), sha256).hexdigest()
 
 
 def canonical(value: dict) -> bytes:
@@ -40,6 +60,13 @@ def stale_after() -> int:
     if not 2 <= threshold <= 120:
         raise ValueError("Heartbeat TTL must be between 2 and 120 seconds")
     return threshold
+
+
+def packet_skew() -> int:
+    skew = int(environ.get("TCP_LOCK_PACKET_SKEW", "5"))
+    if not 2 <= skew <= 30:
+        raise ValueError("Packet skew must be between 2 and 30 seconds")
+    return skew
 
 
 class WireMessage(BaseModel):

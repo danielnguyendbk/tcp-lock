@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, Bell, CalendarDays, CircleHelp, DoorClosed, DoorOpen, Fingerprint, History, KeyRound,
+  ArrowRight, Bell, CalendarDays, CircleHelp, DoorClosed, DoorOpen, Eye, Fingerprint, Hash, History, KeyRound,
   LockKeyhole, MapPin, Settings, Shield, Timer, UnlockKeyhole, Users, Wifi, WifiOff,
 } from 'lucide-react'
 import { Badge, CommandFeedback, Empty, Heading, Modal, Notice, reasonText } from '../components/ui'
@@ -9,23 +9,23 @@ import type { AccessService, Event, Snapshot } from '../types/access'
 import { calendar, clock, dateKey } from '../services/time'
 
 const shortcuts = [
-  ['/fingerprints', 'Vân tay', Fingerprint], ['/users', 'Người dùng', Users],
+  ['/fingerprints', 'Vân tay', Fingerprint], ['/pins', 'Mã PIN', Hash], ['/users', 'Người dùng', Users],
   ['/permissions', 'Phân quyền', KeyRound], ['/schedules', 'Lịch truy cập', CalendarDays],
   ['/temporary-access', 'Quyền tạm thời', Timer], ['/logs', 'Nhật ký', History],
-  ['/alerts', 'Cảnh báo', Bell], ['/security', 'Bảo mật', Shield], ['/settings', 'Cài đặt', Settings],
+  ['/alerts', 'Cảnh báo', Bell], ['/ai', 'Giám sát AI', Eye], ['/security', 'Bảo mật', Shield], ['/settings', 'Cài đặt', Settings],
 ] as const
 
 export function EventList({ events, detail = false }: { events: Event[]; detail?: boolean }) {
   return events.length ? <ul className="records">{events.map(event => <li key={event.id}>
-    <span className={'record-icon ' + event.result.toLowerCase()}><Fingerprint size={19} aria-hidden /></span>
-    <span className="record-main"><strong>{event.actor}</strong><small>{reasonText[event.reason] ?? event.reason}</small>{detail && <small>{event.doorId} · {event.reason}{event.source === 'OFFLINE' && ' · Quyết định tại thiết bị'}</small>}</span>
+    <span className={'record-icon ' + event.result.toLowerCase()}>{event.authMethod === 'PIN' ? <Hash size={19} aria-hidden /> : <Fingerprint size={19} aria-hidden />}</span>
+    <span className="record-main"><strong>{event.actor}</strong><small>{reasonText[event.reason] ?? event.reason}</small>{detail && <small>{event.doorId}{event.authMethod === 'PIN' && ' · Mã PIN'} · {event.reason}{event.source === 'OFFLINE' && ' · Quyết định tại thiết bị'}</small>}</span>
     <span className="record-end"><Badge tone={event.result === 'GRANTED' ? 'good' : event.result === 'DENIED' || event.result === 'ERROR' ? 'bad' : 'warn'}>{({ GRANTED: 'Cho phép', DENIED: 'Từ chối', PENDING: 'Đang chờ', ERROR: 'Lỗi' })[event.result]}</Badge>
       <time dateTime={event.at} title={calendar.format(new Date(event.at))}>{detail && calendar.format(new Date(event.at)) + ' · '}{clock.format(new Date(event.at))}</time></span>
   </li>)}</ul> : <Empty>Không có sự kiện phù hợp.</Empty>
 }
 
 export function Dashboard({ data, service, now, detail = false, live = false, stale = false }: { data: Snapshot; service: AccessService; now: number; detail?: boolean; live?: boolean; stale?: boolean }) {
-  const [confirm, setConfirm] = useState(false)
+  const [confirm, setConfirm] = useState<'unlock' | 'lock' | null>(null)
   const [sending, setSending] = useState(false)
   const [actionError, setActionError] = useState('')
   const { door, command, approval } = data
@@ -39,6 +39,8 @@ export function Dashboard({ data, service, now, detail = false, live = false, st
   const busy = command?.status === 'PENDING' || data.enrollment?.status === 'PENDING'
   const canUnlock = online && door.mode === 'NORMAL' && !door.dual && !cooldown && !busy
     && locked && (!live || (door.actuatorOk === true && Boolean(door.policyVersion)))
+  const canLock = Boolean(service.lock && online && closed && door.actuator === 'UNLOCKED'
+    && door.sensorOk && door.actuatorOk && door.policyVersion && !busy)
   const today = data.events.filter(event => dateKey.format(new Date(event.at)) === dateKey.format(now))
   const counts = data.today ?? { total: today.length, granted: today.filter(item => item.result === 'GRANTED').length, denied: today.filter(item => item.result === 'DENIED').length }
   const alerts = data.alerts.filter(alert => !alert.resolved)
@@ -53,11 +55,12 @@ export function Dashboard({ data, service, now, detail = false, live = false, st
             <span className={'connection ' + (online ? 'online' : 'offline')}>{online ? <Wifi size={15} aria-hidden /> : <WifiOff size={15} aria-hidden />}{online ? 'Trực tuyến' : stale && door.lastSeen ? 'Dữ liệu cũ' : door.lastSeen ? 'Ngoại tuyến' : 'Chưa nhận telemetry'}</span>
           </div>
           <div className="lock-control">
-            <button className="lock-ring" disabled={!canUnlock || sending} aria-label={live ? 'Mở khóa từ xa' : 'Yêu cầu mở khóa mô phỏng'} onClick={() => { setActionError(''); setConfirm(true) }}>
+            <button className="lock-ring" disabled={!canUnlock || sending} aria-label={live ? 'Mở khóa từ xa' : 'Yêu cầu mở khóa mô phỏng'} onClick={() => { setActionError(''); setConfirm('unlock') }}>
               <span><LockIcon size={48} strokeWidth={1.7} aria-hidden /></span>
             </button>
             <strong>{!door.actuator ? 'Chưa có trạng thái chốt' : !online ? 'Trạng thái cũ của chốt' : locked ? 'Chốt đang khóa' : 'Chốt đã mở khóa'}</strong>
-            <p>{!online ? 'Cần kết nối thiết bị để gửi lệnh' : busy ? 'Chờ thiết bị phản hồi' : cooldown ? 'Thiết bị đang trong thời gian chờ bảo mật' : door.mode !== 'NORMAL' || door.dual ? 'Chính sách hiện tại chặn mở từ xa' : live && !door.policyVersion ? 'Chờ thiết bị xác nhận chính sách' : live && door.actuatorOk !== true ? 'Thiết bị báo lỗi chốt' : locked ? 'Chạm để yêu cầu mở khóa' : 'Chốt tự khóa lại sau 5 giây'}</p>
+            <p>{!online ? 'Cần kết nối thiết bị để gửi lệnh' : busy ? 'Chờ thiết bị phản hồi' : cooldown ? 'Thiết bị đang trong thời gian chờ bảo mật' : door.mode !== 'NORMAL' || door.dual ? 'Chính sách hiện tại chặn mở từ xa' : live && !door.policyVersion ? 'Chờ thiết bị xác nhận chính sách' : live && door.actuatorOk !== true ? 'Thiết bị báo lỗi chốt' : locked ? 'Chạm để yêu cầu mở khóa' : !closed && door.firmware?.startsWith('wokwi-esp32/') ? 'Chờ cửa đóng để tự khóa' : 'Chốt sẽ tự khóa lại'}</p>
+            {canLock && <button className="secondary" disabled={sending} onClick={() => { setActionError(''); setConfirm('lock') }}>Khóa từ xa</button>}
           </div>
           <div className="lock-meta"><span>{door.deviceId}{door.virtual && (door.firmware?.startsWith('wokwi-esp32/') ? ' · Wokwi ESP32' : ' · Python Simulator')}</span><span>{door.lastSeen ? 'Heartbeat gần nhất · ' + clock.format(new Date(door.lastSeen)) + ' ICT' : 'Chưa nhận heartbeat'}</span></div>
         </section>
@@ -81,21 +84,22 @@ export function Dashboard({ data, service, now, detail = false, live = false, st
         </section>
       </div>
     </div>
-    {confirm && <Modal title="Xác nhận mở khóa" onClose={() => { if (!sending) setConfirm(false) }}>
-      <p>{simulated ? 'Gửi lệnh tới khóa mô phỏng ' : 'Gửi lệnh mở khóa tới '}{door.name}. Kết quả xuất hiện sau khi thiết bị phản hồi.</p>
+    {confirm && <Modal title={confirm === 'lock' ? 'Xác nhận khóa' : 'Xác nhận mở khóa'} onClose={() => { if (!sending) setConfirm(null) }}>
+      <p>{confirm === 'lock' ? 'Gửi lệnh khóa tới ' : 'Gửi lệnh mở khóa tới '}{door.name}. Kết quả xuất hiện sau khi thiết bị phản hồi.</p>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
-      <div className="dialog-actions"><button className="secondary" disabled={sending} onClick={() => setConfirm(false)}>Hủy</button>
-        <button className="primary" disabled={!canUnlock || sending} onClick={async () => {
+      <div className="dialog-actions"><button className="secondary" disabled={sending} onClick={() => setConfirm(null)}>Hủy</button>
+        <button className="primary" disabled={!(confirm === 'lock' ? canLock : canUnlock) || sending} onClick={async () => {
           setSending(true)
           try {
-            await service.unlock()
-            setConfirm(false)
+            if (confirm === 'lock') await service.lock?.()
+            else await service.unlock()
+            setConfirm(null)
           } catch (error) {
             setActionError(error instanceof Error ? error.message : 'Không gửi được lệnh.')
           } finally {
             setSending(false)
           }
-        }}>{sending ? 'Đang gửi…' : simulated ? 'Gửi lệnh mô phỏng' : 'Gửi lệnh mở khóa'}</button>
+        }}>{sending ? 'Đang gửi…' : confirm === 'lock' ? 'Gửi lệnh khóa' : simulated ? 'Gửi lệnh mô phỏng' : 'Gửi lệnh mở khóa'}</button>
       </div>
     </Modal>}
   </>

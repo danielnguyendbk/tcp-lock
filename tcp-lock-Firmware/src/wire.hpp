@@ -97,6 +97,21 @@ inline bool key_format(std::string_view value) {
     return true;
 }
 
+inline std::string hmac_hex(std::string_view data, const std::string& secret) {
+    if (!key_format(secret)) return {};
+    unsigned char digest[32];
+    const auto* algorithm = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    if (!algorithm || mbedtls_md_hmac(algorithm, reinterpret_cast<const unsigned char*>(secret.data()),
+            secret.size(), reinterpret_cast<const unsigned char*>(data.data()), data.size(), digest) != 0) return {};
+    constexpr char hex[] = "0123456789abcdef";
+    std::string out(sizeof(digest) * 2, '0');
+    for (size_t i = 0; i < sizeof(digest); ++i) {
+        out[2 * i] = hex[digest[i] >> 4];
+        out[2 * i + 1] = hex[digest[i] & 0xfU];
+    }
+    return out;
+}
+
 inline bool verify(const cJSON* message, const std::string& secret) {
     auto signature = text(message, "signature");
     if (signature.size() != 64 || !key_format(secret)) return false;
@@ -106,16 +121,10 @@ inline bool verify(const cJSON* message, const std::string& secret) {
     cJSON_DeleteItemFromObjectCaseSensitive(unsigned_body.get(), "signature");
     const auto encoded = dump(unsigned_body.get());
     if (encoded.empty()) return false;
-    unsigned char digest[32];
-    const auto* algorithm = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-    if (!algorithm || mbedtls_md_hmac(algorithm, reinterpret_cast<const unsigned char*>(secret.data()),
-            secret.size(), reinterpret_cast<const unsigned char*>(encoded.data()), encoded.size(), digest) != 0) return false;
-    constexpr char hex[] = "0123456789abcdef";
+    const auto expected = hmac_hex(encoded, secret);
+    if (expected.size() != 64) return false;
     unsigned difference = 0;
-    for (size_t i = 0; i < sizeof(digest); ++i) {
-        difference |= signature[2 * i] ^ hex[digest[i] >> 4];
-        difference |= signature[2 * i + 1] ^ hex[digest[i] & 0xfU];
-    }
+    for (size_t i = 0; i < 64; ++i) difference |= signature[i] ^ expected[i];
     return difference == 0;
 }
 

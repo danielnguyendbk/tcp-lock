@@ -2,6 +2,7 @@ from datetime import UTC, datetime, time, timedelta
 from json import loads
 from os import environ
 from queue import Queue
+from socket import SHUT_RDWR
 from threading import Event
 from time import monotonic, sleep
 from uuid import UUID, uuid4
@@ -322,6 +323,67 @@ def test_simulator_end_to_end(rig):
     }
     assert state["risk"]["score"] >= 6 and state["risk"]["evidence"]
     assert state["door"]["actuator"] == "LOCKED"
+
+
+def test_remote_lock_egress_alert_and_availability(rig):
+    api, create_simulator, _ = rig
+    sim = create_simulator()
+
+    def ready():
+        door = snapshot(api)["door"]
+        return door["online"] and door["policyVersion"] and sim.status()["online"]
+
+    wait_for(ready, "online device with fresh policy")
+    unlock = command(api, "unlock")
+    assert unlock["status"] in {"PENDING", "EXECUTED"}, unlock
+    wait_command(api, "command", unlock, "EXECUTED")
+    lock = command(api, "lock")
+    wait_command(api, "command", lock, "EXECUTED")
+    wait_for(lambda: snapshot(api)["door"]["actuator"] == "LOCKED", "lock state")
+    sim.sensor("OPEN")
+    alert = wait_for(
+        lambda: next((a for a in snapshot(api)["alerts"] if a["reason"] == "DOOR_OPEN_WHILE_LOCKED"), None),
+        "forced-door alert",
+    )
+    assert alert["evidence"][0]["eventId"]
+    assert command(api, "lock")["reason"] == "DOOR_OPEN"
+
+    egress = str(uuid4())
+    for _ in range(2):
+        sim.publish("events/sync", events=[{
+            "kind": "LOCAL_EGRESS", "event_id": egress, "occurred_at": None,
+        }])
+    wait_for(lambda: any(a["id"] == egress for a in api.get("/api/audit").json()), "persisted egress event")
+
+    old_connection = sim.connection_id
+    sim.disconnect()
+    wait_for(lambda: not snapshot(api)["door"]["online"], "heartbeat fallback")
+    sim.connect()
+    wait_for(ready, "new session applied policy")
+    marker = str(uuid4())
+    with sim.lock:
+        sim.heartbeat = 60
+        assert sim.publish("availability", status="OFFLINE", connection_id=old_connection)
+        assert sim.publish("events/sync", events=[{
+            "kind": "LOCAL_EGRESS", "event_id": marker, "occurred_at": None,
+        }])
+    wait_for(lambda: any(a["id"] == marker for a in api.get("/api/audit").json()), "processed old-session notice")
+    assert snapshot(api)["door"]["online"], "an old session cannot mark the new session offline"
+    assert len([a for a in api.get("/api/audit").json() if a["id"] == egress]) == 1
+
+    will_client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5)
+    will_client.username_pw_set(sim.device_id, sim.password)
+    will_client.will_set(sim.topic("availability"), canonical({
+        "schema_version": 1, "device_id": sim.device_id,
+        "connection_id": sim.connection_id, "status": "OFFLINE",
+    }), qos=1)
+    will_client.connect(sim.host, sim.port, clean_start=True)
+    try:
+        assert will_client.loop(timeout=1) == mqtt.MQTT_ERR_SUCCESS
+        will_client.socket().shutdown(SHUT_RDWR)
+        wait_for(lambda: not snapshot(api)["door"]["online"], "broker Last Will", seconds=1.5)
+    finally:
+        will_client.disconnect()
 
 
 def test_clock_challenge_before_heartbeat(rig):

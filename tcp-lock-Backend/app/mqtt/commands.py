@@ -8,12 +8,18 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.mqtt import DeviceCommand
-from app.models.schema import AuditLog, Device, Fingerprint, Person
+from app.models.schema import AuditLog, Device, Fingerprint, Person, RetiredFingerprint
 from app.mqtt.wire import MAX_SLOT, WireMessage, stale_after
 from app.services.policy import PolicyService
 
 INFLIGHT = ("PENDING", "ACCEPTED")
 COMMAND_TTL = timedelta(seconds=5)
+AS608_ENROLL_TTL = timedelta(seconds=60)
+AS608_DELETE_TTL = timedelta(seconds=10)
+
+
+def has_as608(device: Device) -> bool:
+    return bool(device.firmware and device.firmware.startswith(("as608-esp32/", "wokwi-esp32/as608-")))
 
 
 class CommandAck(WireMessage):
@@ -38,6 +44,7 @@ def command_payload(command: DeviceCommand | None) -> dict | None:
     status = "PENDING" if command.status == "ACCEPTED" else command.status
     return {
         "id": str(command.id),
+        "kind": command.kind,
         "status": status,
         "reason": command.reason or None,
         "expiresAt": int(command.expires_at.timestamp() * 1000),
@@ -49,12 +56,15 @@ def latest_commands(db: Session, device_id: str) -> dict:
         key: command_payload(
             db.scalar(
                 select(DeviceCommand)
-                .where(DeviceCommand.device_id == device_id, DeviceCommand.kind == kind)
+                .where(DeviceCommand.device_id == device_id, DeviceCommand.kind.in_(kinds))
                 .order_by(DeviceCommand.at.desc(), DeviceCommand.id.desc())
                 .limit(1)
             )
         )
-        for key, kind in (("command", "REMOTE_UNLOCK"), ("enrollment", "ENROLL"))
+        for key, kinds in (
+            ("command", ("REMOTE_UNLOCK", "REMOTE_LOCK")),
+            ("enrollment", ("ENROLL", "DELETE_FINGERPRINT")),
+        )
     }
 
 
@@ -103,9 +113,20 @@ def receive_ack(db: Session, device: Device, ack: CommandAck, now: datetime) -> 
             )
             if db.scalar(stmt) is None:
                 reason = "DUPLICATE_SLOT"
+    if reason is None and command.kind == "DELETE_FINGERPRINT":
+        binding = db.get(Fingerprint, (device.id, command.fingerprint_id))
+        if binding is not None:
+            db.add(RetiredFingerprint(
+                device_id=device.id, slot=binding.slot, user_id=binding.user_id,
+                retired_at=now, policy_version=device.policy_version,
+            ))
+            db.delete(binding)
     command.status, command.reason, command.completed_at = ("FAILED" if reason else "EXECUTED"), reason, now
     if not reason:
-        action = "REMOTE_UNLOCK_BY_ADMIN" if command.kind == "REMOTE_UNLOCK" else "FINGERPRINT_ENROLLED"
+        action = {
+            "ENROLL": "FINGERPRINT_ENROLLED",
+            "DELETE_FINGERPRINT": "FINGERPRINT_DELETED",
+        }.get(command.kind, f"{command.kind}_BY_ADMIN")
         db.add(
             AuditLog(
                 admin_id=command.admin_id, action=action, target=f"{device.door_id}/{command.id}", at=now
@@ -136,16 +157,35 @@ def prepare_command(
             reason = "DEVICE_ERROR"
         if reason is None and device.applied_policy_version == 0:
             reason = "POLICY_NOT_READY"
-    elif not fingerprint_id or not 1 <= fingerprint_id <= MAX_SLOT or user_id is None:
+    elif kind == "REMOTE_LOCK":
+        if not device.sensor_ok or not device.actuator_ok:
+            reason = "DEVICE_ERROR"
+        elif device.position != "CLOSED":
+            reason = "DOOR_OPEN"
+        elif device.applied_policy_version == 0:
+            reason = "POLICY_NOT_READY"
+    elif not fingerprint_id or not 1 <= fingerprint_id <= MAX_SLOT:
         reason = "INVALID_SLOT"
     elif device.sensor_ok is not True:
         reason = "DEVICE_ERROR"
+    elif kind == "DELETE_FINGERPRINT":
+        if not has_as608(device):
+            reason = "UNSUPPORTED"
+        elif not device.applied_policy_version:
+            reason = "POLICY_NOT_READY"
+    elif user_id is None:
+        reason = "INVALID_SLOT"
     else:
         person = db.get(Person, user_id, with_for_update=True)
         if person is None or not person.active:
             reason = "USER_DISABLED"
         elif db.get(Fingerprint, (device.id, fingerprint_id)) is not None:
             reason = "DUPLICATE_SLOT"
+    ttl = COMMAND_TTL
+    if kind == "ENROLL" and has_as608(device):
+        ttl = AS608_ENROLL_TTL
+    elif kind == "DELETE_FINGERPRINT" and has_as608(device):
+        ttl = AS608_DELETE_TTL
     command = DeviceCommand(
         request_id=request_id,
         device_id=device.id,
@@ -156,7 +196,7 @@ def prepare_command(
         reason=reason,
         at=now,
         completed_at=now if reason else None,
-        expires_at=now + COMMAND_TTL,
+        expires_at=now + ttl,
         user_id=user_id,
         fingerprint_id=fingerprint_id,
     )

@@ -19,10 +19,11 @@ from app.models.schema import (
     Fingerprint,
     Permission,
     Person,
+    PinCredential,
     Schedule,
 )
 from app.mqtt.commands import is_online, latest_commands
-from app.mqtt.wire import utc_now
+from app.mqtt.wire import compute_pin_digest, utc_now
 from app.services.policy_view import policy_projection
 
 router = APIRouter(tags=["access"])
@@ -40,6 +41,10 @@ class PersonInput(BaseModel):
 
 class PermissionInput(BaseModel):
     allow: bool
+
+
+class PinInput(BaseModel):
+    pin: str = Field(pattern=r"^\d{4,8}$")
 
 
 class ScheduleInput(BaseModel):
@@ -153,6 +158,47 @@ def remove_permission(door_id: str, user_id: UUID, db: Db, admin: CurrentAdmin):
     db.commit()
 
 
+@router.put("/doors/{door_id}/pins/{user_id}", status_code=204)
+def save_pin(door_id: str, user_id: UUID, payload: PinInput, db: Db, admin: CurrentAdmin):
+    find_active_door(db, door_id)
+    person = find_person(db, user_id)
+    if not person.active:
+        raise HTTPException(409, "Người dùng đã bị vô hiệu hóa.")
+    digest = compute_pin_digest(payload.pin)
+    conflict = db.scalar(
+        select(PinCredential.user_id).where(
+            PinCredential.door_id == door_id,
+            PinCredential.pin_digest == digest,
+            PinCredential.user_id != user_id,
+        )
+    )
+    if conflict is not None:
+        raise HTTPException(409, "Mã PIN này đã được gán cho người dùng khác tại cửa này.")
+    now = utc_now()
+    stmt = insert(PinCredential).values(
+        door_id=door_id, user_id=user_id, pin_digest=digest, updated_at=now
+    )
+    db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["door_id", "user_id"],
+            set_={"pin_digest": digest, "updated_at": now},
+        )
+    )
+    record(db, admin, "PIN_SET", f"{door_id}/{person.code}")
+    db.commit()
+
+
+@router.delete("/doors/{door_id}/pins/{user_id}", status_code=204)
+def remove_pin(door_id: str, user_id: UUID, db: Db, admin: CurrentAdmin):
+    find_active_door(db, door_id)
+    person = find_person(db, user_id)
+    credential = db.get(PinCredential, (door_id, user_id))
+    if credential:
+        db.delete(credential)
+        record(db, admin, "PIN_REMOVED", f"{door_id}/{person.code}")
+    db.commit()
+
+
 def schedule_window(payload: ScheduleInput):
     start, end = time.fromisoformat(payload.start), time.fromisoformat(payload.end)
     if (
@@ -260,6 +306,7 @@ def access_events(
             "result": event.result,
             "reason": event.reason,
             "source": event.source,
+            "authMethod": event.auth_method,
             "approverIds": [key for key in (event.approver_1_id, event.approver_2_id) if key is not None],
         }
         for event in events
@@ -334,6 +381,12 @@ def read_snapshot(request: Request, db: Db, admin: CurrentAdmin, door_id: str = 
             {"slot": fp.slot, "userId": fp.user_id, "deviceId": fp.device_id}
             for fp in db.scalars(
                 select(Fingerprint).where(Fingerprint.device_id == device.id).order_by(Fingerprint.slot)
+            )
+        ],
+        "pins": [
+            {"userId": pin.user_id, "doorId": pin.door_id, "updatedAt": pin.updated_at}
+            for pin in db.scalars(
+                select(PinCredential).where(PinCredential.door_id == door_id).order_by(PinCredential.user_id)
             )
         ],
         "permissions": [

@@ -102,4 +102,26 @@ describe('Adapter mô phỏng M1', () => {
     service.setPosition('CLOSED')
     expect(service.read().alerts[0].resolved).toBe(true)
   })
+
+  it('xác thực bằng mã PIN, chặn trùng PIN và ghi nhận cảnh báo sau 3 lần sai', () => {
+    service.submitPin('1234')
+    expect(service.read().events[0]).toMatchObject({ result: 'GRANTED', reason: 'ACCESS_GRANTED', authMethod: 'PIN' })
+    expect(service.read().door.actuator).toBe('UNLOCKED')
+
+    service.savePin('linh', '567890')
+    expect(() => service.savePin('an', '567890')).toThrow()
+    vi.setSystemTime(new Date('2026-11-30T11:00:00Z'))
+    service.submitPin('567890')
+    expect(service.read().events[0]).toMatchObject({ result: 'GRANTED', authMethod: 'PIN' })
+
+    service.submitPin('9999')
+    service.submitPin('9999')
+    service.submitPin('9999')
+    expect(service.read().events[0]).toMatchObject({ result: 'DENIED', reason: 'UNKNOWN_PIN', authMethod: 'PIN' })
+    expect(service.read().alerts.some(item => item.reason === 'MULTIPLE_FAILED_ATTEMPTS' && !item.resolved)).toBe(true)
+
+    service.removePin('linh')
+    service.submitPin('567890')
+    expect(service.read().events[0].reason).toBe('UNKNOWN_PIN')
+  })
 })

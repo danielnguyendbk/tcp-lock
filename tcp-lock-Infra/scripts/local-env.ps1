@@ -6,7 +6,7 @@ if (-not (Test-Path -LiteralPath $TcpLockConfig)) {
 
 $TcpLockValues = @{}
 foreach ($TcpLockLine in Get-Content -LiteralPath $TcpLockConfig) {
-    if ($TcpLockLine -match '^(TCP_LOCK_DB_PASSWORD|TCP_LOCK_ADMIN_USERNAME|TCP_LOCK_ADMIN_PASSWORD|TCP_LOCK_WOKWI_ADMIN_PASSWORD|TCP_LOCK_(?:TEST_|WOKWI_)?MQTT_(?:BACKEND_PASSWORD|DEVICE_PASSWORD|POLICY_KEY))=(.+)$') {
+    if ($TcpLockLine -match '^(TCP_LOCK_DB_PASSWORD|TCP_LOCK_ADMIN_USERNAME|TCP_LOCK_ADMIN_PASSWORD|TCP_LOCK_WOKWI_ADMIN_PASSWORD|TCP_LOCK_(?:TEST_|WOKWI_|HW_)?MQTT_(?:BACKEND_PASSWORD|DEVICE_PASSWORD|POLICY_KEY))=(.+)$') {
         $TcpLockValues[$Matches[1]] = $Matches[2]
     }
 }

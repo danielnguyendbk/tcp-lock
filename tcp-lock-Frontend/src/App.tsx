@@ -2,11 +2,12 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Activity, ArrowDownToLine, Bell, CalendarDays, ChevronRight, ClipboardList,
-  DoorClosed, Fingerprint, FlaskConical, History, House, KeyRound, LockKeyhole,
+  DoorClosed, Eye, Fingerprint, FlaskConical, Hash, History, House, KeyRound, LockKeyhole,
   Settings, Shield, Timer, UserRound, Users, Wifi,
 } from 'lucide-react'
 import { MockAccess } from './mocks/access'
 import { Badge, Form, Heading, Notice } from './components/ui'
+import { AIStudio } from './pages/AIStudio'
 import { Dashboard } from './pages/Dashboard'
 import { Modules } from './pages/Modules'
 import { Logs } from './pages/Logs'
@@ -22,11 +23,13 @@ const nav = [
   { to: '/devices', label: 'Thiết bị', icon: Wifi },
   { to: '/users', label: 'Người dùng', icon: Users },
   { to: '/fingerprints', label: 'Vân tay', icon: Fingerprint },
+  { to: '/pins', label: 'Mã PIN', icon: Hash },
   { to: '/permissions', label: 'Phân quyền', icon: KeyRound },
   { to: '/schedules', label: 'Lịch truy cập', icon: CalendarDays },
   { to: '/temporary-access', label: 'Quyền tạm thời', icon: Timer },
   { to: '/logs', label: 'Nhật ký', icon: History },
   { to: '/alerts', label: 'Cảnh báo', icon: Bell },
+  { to: '/ai', label: 'Giám sát AI', icon: Eye },
   { to: '/security', label: 'Bảo mật', icon: Shield },
   { to: '/audit', label: 'Kiểm toán', icon: ClipboardList },
   { to: '/settings', label: 'Tài khoản', icon: Settings },
@@ -132,12 +135,12 @@ export function App() {
   if (location.pathname === '/login') return <Navigate to={location.state?.returnTo ?? '/'} replace />
   if (!data) return null
 
-  const mobileNav = [nav[0], nav[2], nav[8], nav[12]]
+  const mobileNav = [nav[0], nav[2], nav[9], nav[14]]
   return <div className="shell">
     <a href="#main" className="skip">Đến nội dung chính</a>
     <aside className="sidebar"><Brand /><nav aria-label="Điều hướng chính">
       {nav.filter(item => simulator || item.to !== '/simulator').map(({ to, label, icon: Icon }, index) => <div key={to}>
-        {(index === 0 || index === 3 || index === 8 || index === 12) && <p className="nav-group">{({ 0: 'Vận hành', 3: 'Truy cập', 8: 'Giám sát', 12: 'Hệ thống' })[index]}</p>}
+        {(index === 0 || index === 3 || index === 9 || index === 14) && <p className="nav-group">{({ 0: 'Vận hành', 3: 'Truy cập', 9: 'Giám sát', 14: 'Hệ thống' })[index]}</p>}
         <NavLink to={to} end={to === '/'}><Icon size={17} aria-hidden />{label}</NavLink>
       </div>)}
     </nav></aside>
@@ -162,7 +165,8 @@ export function App() {
           <Route path="/doors" element={<Doors data={data} />} />
           <Route path="/doors/:id" element={<DoorDetail data={data} now={now} stale={Boolean(api) && (!browserOnline || data.stale)} />} />
           <Route path="/logs" element={<Logs data={data} service={service} />} />
-          {nav.slice(2).filter(item => item.to !== '/settings' && item.to !== '/logs' && (simulator || item.to !== '/simulator')).map(item => <Route key={item.to} path={item.to} element={<Modules key={item.to} page={item.to.slice(1)} data={data} service={service} simulator={simulator} now={now} browserOnline={browserOnline} />} />)}
+          <Route path="/ai" element={<AIStudio data={data} live={Boolean(api)} />} />
+          {nav.slice(2).filter(item => item.to !== '/settings' && item.to !== '/logs' && item.to !== '/ai' && (simulator || item.to !== '/simulator')).map(item => <Route key={item.to} path={item.to} element={<Modules key={item.to} page={item.to.slice(1)} data={data} service={service} simulator={simulator} now={now} browserOnline={browserOnline} />} />)}
           <Route path="/settings" element={<><Heading title="Tài khoản" description={api ? 'Phiên quản trị đang hoạt động' : 'Phiên trải nghiệm trên trình duyệt này'} />
             <div className="panel form"><h2>{api?.username() ?? 'Quản trị viên mẫu'}</h2><p>Múi giờ hiển thị và lịch truy cập · Asia/Ho_Chi_Minh</p><p>Cài PWA qua menu trình duyệt khi trình duyệt hỗ trợ.</p><Link className="text-link" to="/audit">Nhật ký kiểm toán <ChevronRight size={16} aria-hidden /></Link><Form submit={signOut} label={api ? 'Đăng xuất' : 'Thoát phiên mô phỏng'}>{null}</Form></div></>} />
           <Route path="*" element={<><Heading title="Không tìm thấy trang" /><Link className="secondary" to="/">Về tổng quan</Link></>} />

@@ -161,8 +161,30 @@ export class ApiAccess implements AccessService {
     await this.refresh()
   }
 
+  async lock() {
+    await this.request(this.doorPath() + '/commands/lock', 'POST', { requestId: crypto.randomUUID() })
+    await this.refresh()
+  }
+
   async enroll(userId: string, slot: number) {
     await this.request(this.doorPath() + '/commands/enroll', 'POST', { requestId: crypto.randomUUID(), userId, fingerprintId: slot })
+    await this.refresh()
+  }
+
+  async deleteFingerprint(slot: number) {
+    await this.request(this.doorPath() + '/commands/delete-fingerprint', 'POST', {
+      requestId: crypto.randomUUID(), fingerprintId: slot,
+    })
+    await this.refresh()
+  }
+
+  async savePin(userId: string, pin: string) {
+    await this.request(this.doorPath() + '/pins/' + encodeURIComponent(userId), 'PUT', { pin })
+    await this.refresh()
+  }
+
+  async removePin(userId: string) {
+    await this.request(this.doorPath() + '/pins/' + encodeURIComponent(userId), 'DELETE')
     await this.refresh()
   }
   async saveTemporary(userId: string, start: string, end: string) {

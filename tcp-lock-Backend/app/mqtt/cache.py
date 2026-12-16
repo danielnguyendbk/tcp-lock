@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.policy import DoorSecurity, TemporaryAccess
-from app.models.schema import Device, Fingerprint, Permission, Person, Schedule
+from app.models.schema import Device, Fingerprint, Permission, Person, PinCredential, Schedule
 from app.mqtt.wire import envelope, signed
 from app.services.policy import PolicyService
 
@@ -17,6 +17,13 @@ def make_policy(db: Session, device: Device, security: DoorSecurity, now: dateti
         .join(Person)
         .where(
             Fingerprint.device_id == device.id,
+        )
+    )
+    pin_assignments = db.execute(
+        select(PinCredential.pin_digest, Person.id, Person.active)
+        .join(Person)
+        .where(
+            PinCredential.door_id == device.door_id,
         )
     )
     permissions = {
@@ -69,6 +76,16 @@ def make_policy(db: Session, device: Device, security: DoorSecurity, now: dateti
                     "temporary": temporary.get(user_id, []),
                 }
                 for slot, user_id, active in assignments
+            },
+            pins={
+                digest: {
+                    "active": active,
+                    "user_id": str(user_id),
+                    "allow": permissions.get(user_id),
+                    "windows": schedules.get(user_id, []),
+                    "temporary": temporary.get(user_id, []),
+                }
+                for digest, user_id, active in pin_assignments
             },
         ),
         key,

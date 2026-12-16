@@ -1,0 +1,8 @@
+[wokwi]
+version = 1
+firmware = "../../.pio/build/wokwi-as608/firmware.merged.bin"
+elf = "../../.pio/build/wokwi-as608/firmware.elf"
+
+[[chip]]
+name = "as608"
+binary = "../../.pio/build/wokwi-as608/as608.chip.wasm"

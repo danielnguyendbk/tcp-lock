@@ -85,14 +85,23 @@ struct Credential {
     std::vector<GrantWindow> temporary;
 };
 
+inline bool pin_format(std::string_view pin) {
+    if (pin.size() < 4 || pin.size() > 8) return false;
+    for (const char ch : pin) {
+        if (ch < '0' || ch > '9') return false;
+    }
+    return true;
+}
+
 inline std::string_view decide(const Credential* user, bool offline_allowed,
-                               Millis cooldown, Millis expires, Millis now, Millis latest = 0) {
+                               Millis cooldown, Millis expires, Millis now, Millis latest = 0,
+                               std::string_view unknown_reason = "UNKNOWN_FINGERPRINT") {
     if (!latest) latest = now;
     if (!now || latest < now) return "CLOCK_UNTRUSTED";
     if (latest >= expires) return "OFFLINE_POLICY_EXPIRED";
     if (!offline_allowed) return "OFFLINE_POLICY_BLOCKED";
     if (now < cooldown) return "DEVICE_LOCKOUT";
-    if (!user) return "UNKNOWN_FINGERPRINT";
+    if (!user) return unknown_reason;
     if (!user->active) return "USER_DISABLED";
     if (user->allow == 0) return "NO_PERMISSION";
     for (const auto& grant : user->temporary) {
@@ -121,13 +130,17 @@ struct Actuator {
     bool unlocked = false;
     Millis relock = 0;
 
-    void grant(Millis now) { unlocked = true; relock = now + kTimerMs; }
+    void grant(Millis now, Millis delay = kTimerMs) { unlocked = true; relock = now + delay; }
 
-    bool tick(Millis now) {
-        if (!unlocked || now < relock) return false;
+    bool lock() {
+        if (!unlocked) return false;
         unlocked = false;
         relock = 0;
         return true;
+    }
+
+    bool tick(Millis now, bool door_open = false) {
+        return !door_open && now >= relock && lock();
     }
 };
 

@@ -12,3 +12,14 @@ steps:
       part-id: slot12
       name: pressed
       value: 0
+  - set-control:
+      part-id: exit
+      name: pressed
+      value: 1
+  - wait-serial: 'ACTUATOR UNLOCKED'
+  - wait-serial: 'EGRESS QUEUED'
+  - set-control:
+      part-id: exit
+      name: pressed
+      value: 0
+  - wait-serial: 'ACTUATOR LOCKED'

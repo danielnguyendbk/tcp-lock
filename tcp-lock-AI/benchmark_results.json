@@ -1,0 +1,103 @@
+{
+  "detectors": [
+    {
+      "name": "YOLOX-FP32 (onnxruntime, 4t)",
+      "model_mb": 34.2,
+      "frames": 50,
+      "cold_start_ms": 844.6,
+      "avg_latency_ms": 265.73,
+      "p50_latency_ms": 266.97,
+      "p95_latency_ms": 403.99,
+      "effective_fps": 3.75,
+      "avg_detections": 4.32,
+      "peak_ram_mb": 234.6,
+      "ram_delta_mb": 124.5,
+      "process_cpu_pct": 303.8
+    },
+    {
+      "name": "YOLOX-FP32 (opencv_dnn)",
+      "model_mb": 34.2,
+      "frames": 50,
+      "cold_start_ms": 699.5,
+      "avg_latency_ms": 675.64,
+      "p50_latency_ms": 576.0,
+      "p95_latency_ms": 1616.14,
+      "effective_fps": 1.48,
+      "avg_detections": 4.32,
+      "peak_ram_mb": 234.6,
+      "ram_delta_mb": 0.0,
+      "process_cpu_pct": 286.5
+    },
+    {
+      "name": "YOLOX-INT8BQ (opencv_dnn)",
+      "model_mb": 9.29,
+      "frames": 50,
+      "cold_start_ms": 650.6,
+      "avg_latency_ms": 327.45,
+      "p50_latency_ms": 307.73,
+      "p95_latency_ms": 476.04,
+      "effective_fps": 3.04,
+      "avg_detections": 4.34,
+      "peak_ram_mb": 228.8,
+      "ram_delta_mb": 0.0,
+      "process_cpu_pct": 391.0
+    },
+    {
+      "name": "MPPersonDet-224 (opencv_dnn)",
+      "model_mb": 11.43,
+      "frames": 50,
+      "cold_start_ms": 147.6,
+      "avg_latency_ms": 42.65,
+      "p50_latency_ms": 37.27,
+      "p95_latency_ms": 78.79,
+      "effective_fps": 23.01,
+      "avg_detections": 0.42,
+      "peak_ram_mb": 228.7,
+      "ram_delta_mb": 0.0,
+      "process_cpu_pct": 210.7
+    }
+  ],
+  "pipeline_comparison": {
+    "baseline": {
+      "mode": "Baseline (continuous full-frame every frame)",
+      "frames_total": 80,
+      "frames_inferred": 80,
+      "inference_skip_rate_pct": 0.0,
+      "avg_inference_latency_ms": 488.71,
+      "p50_latency_ms": 451.0,
+      "p95_latency_ms": 748.24,
+      "effective_stream_fps": 2.01,
+      "avg_person_count": 4.76,
+      "peak_ram_mb": 185.9,
+      "avg_ram_mb": 185.8,
+      "process_cpu_pct": 184.8,
+      "total_cpu_time_s": 73.516
+    },
+    "optimized": {
+      "mode": "Optimized (ROI + motion gate + adaptive FPS 2->10Hz + latest buffer)",
+      "frames_total": 80,
+      "frames_inferred": 30,
+      "inference_skip_rate_pct": 62.5,
+      "avg_inference_latency_ms": 406.67,
+      "p50_latency_ms": 322.04,
+      "p95_latency_ms": 1088.38,
+      "effective_stream_fps": 2.38,
+      "dropped_frames": 0,
+      "peak_ram_mb": 188.8,
+      "avg_ram_mb": 188.7,
+      "process_cpu_pct": 187.9,
+      "total_cpu_time_s": 63.219
+    },
+    "face_verification": {
+      "yuNet_mb": 0.22,
+      "sFace_mb": 36.9,
+      "positive_samples": 4,
+      "positive_accepted": 4,
+      "frr": 0.0,
+      "negative_samples": 4,
+      "false_accepted": 0,
+      "far": 0.0,
+      "avg_verify_latency_ms": 25.46
+    }
+  }
+}

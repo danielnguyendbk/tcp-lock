@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
@@ -15,8 +16,19 @@ from app.engines.policy import (
     identity_denial,
     remote_denial,
 )
+from app.models.ai import AIConfiguration
 from app.models.policy import DoorSecurity, DoorSignal, DualSession, RiskEvent, SecurityAlert, TemporaryAccess
-from app.models.schema import AccessLog, AuditLog, Device, Door, Fingerprint, Permission, Person, Schedule
+from app.models.schema import (
+    AccessLog,
+    AuditLog,
+    Device,
+    Door,
+    Fingerprint,
+    Permission,
+    Person,
+    PinCredential,
+    Schedule,
+)
 
 
 class EventConflict(ValueError):
@@ -62,8 +74,19 @@ class PolicyService:
     def cooling_down(security: DoorSecurity, now: datetime) -> bool:
         return security.cooldown_until is not None and now < security.cooldown_until
 
-    def access(self, device_id: str, event_id: UUID, slot: int | None, now: datetime) -> Decision:
+    def access(
+        self,
+        device_id: str,
+        event_id: UUID,
+        slot: int | None,
+        now: datetime,
+        pin_digest: str | None = None,
+        face_verifier: Callable[[UUID, str, UUID, str, float], tuple[bool, str]] | None = None,
+    ) -> Decision:
         require_aware(now)
+        if slot is not None and pin_digest is not None:
+            raise ValueError("Access request cannot combine fingerprint_id and pin_digest")
+        auth_method = "PIN" if pin_digest is not None else "FINGERPRINT"
         device = self.db.get(Device, device_id)
         if device is None:
             raise LookupError("Unknown device")
@@ -73,6 +96,7 @@ class PolicyService:
         if previous is not None:
             if (
                 previous.device_id != device_id
+                or previous.auth_method != auth_method
                 or previous.fingerprint_id != slot
                 or previous.decision_expires_at is None
             ):
@@ -88,12 +112,22 @@ class PolicyService:
 
         pending = self.expire_dual(device.door_id, now)
         door = self.db.get(Door, device.door_id)
-        mapping = self.db.get(Fingerprint, (device.id, slot)) if slot is not None else None
-        people_ids = {mapping.user_id} if mapping else set()
+        if auth_method == "PIN":
+            pin_row = self.db.scalar(
+                select(PinCredential).where(
+                    PinCredential.door_id == device.door_id,
+                    PinCredential.pin_digest == pin_digest,
+                )
+            )
+            credential_user_id = pin_row.user_id if pin_row else None
+        else:
+            mapping = self.db.get(Fingerprint, (device.id, slot)) if slot is not None else None
+            credential_user_id = mapping.user_id if mapping else None
+        people_ids = {credential_user_id} if credential_user_id else set()
         if pending:
             people_ids.add(pending.first_user_id)
         people = self.lock_people(people_ids)
-        person = people.get(mapping.user_id) if mapping else None
+        person = people.get(credential_user_id) if credential_user_id else None
         first_id = second_id = None
         actor = person.name if person else "Chưa xác định"
         result = "DENIED"
@@ -104,9 +138,33 @@ class PolicyService:
         elif self.cooling_down(security, now):
             reason = "DEVICE_LOCKOUT"
         elif person is None:
-            reason = "UNKNOWN_FINGERPRINT"
+            reason = "UNKNOWN_PIN" if auth_method == "PIN" else "UNKNOWN_FINGERPRINT"
         else:
             reason = self.identity_denial(person, security, now)
+            if reason is None:
+                ai_cfg = self.db.get(AIConfiguration, device.door_id)
+                needs_face = bool(
+                    ai_cfg
+                    and ai_cfg.ai_enabled
+                    and (
+                        ai_cfg.face_verification_mode == "FINGERPRINT_AND_FACE"
+                        or (ai_cfg.face_verification_mode == "ADAPTIVE_FACE_REQUIRED" and security.mode == "ELEVATED")
+                    )
+                )
+                if needs_face:
+                    assert ai_cfg is not None
+                    if face_verifier is None:
+                        reason = "AI_UNAVAILABLE"
+                    else:
+                        face_ok, face_reason = face_verifier(
+                            person.id,
+                            device.door_id,
+                            event_id,
+                            ai_cfg.face_verification_mode,
+                            ai_cfg.face_threshold,
+                        )
+                        if not face_ok:
+                            reason = face_reason
             if reason is None:
                 result, reason, first_id, second_id, actor = self.authorize(
                     person, slot, device, security, pending, people, now
@@ -118,6 +176,7 @@ class PolicyService:
             door_id=device.door_id,
             device_id=device.id,
             fingerprint_id=slot,
+            auth_method=auth_method,
             actor=actor,
             at=now,
             result=result,
@@ -153,24 +212,30 @@ class PolicyService:
             return "DEVICE_LOCKOUT"
         if (security.mode == "ELEVATED" or security.dual_required) and event.approver_2_id is None:
             return "SECOND_APPROVER_REQUIRED"
-        mapping = self.db.get(Fingerprint, (device.id, event.fingerprint_id))
-        if mapping is None or mapping.user_id != event.user_id:
-            return "UNKNOWN_FINGERPRINT"
+        if event.auth_method == "PIN":
+            if event.user_id is None or self.db.get(PinCredential, (device.door_id, event.user_id)) is None:
+                return "UNKNOWN_PIN"
+        else:
+            mapping = self.db.get(Fingerprint, (device.id, event.fingerprint_id))
+            if mapping is None or mapping.user_id != event.user_id:
+                return "UNKNOWN_FINGERPRINT"
         ids = {id_ for id_ in (event.user_id, event.approver_1_id) if id_ is not None}
         people = self.lock_people(ids)
-        if (
-            event.approver_1_id is not None
-            and self.db.scalar(
-                select(Fingerprint.slot)
-                .where(
-                    Fingerprint.device_id == device.id,
-                    Fingerprint.user_id == event.approver_1_id,
+        if event.approver_1_id is not None:
+            has_fp = (
+                self.db.scalar(
+                    select(Fingerprint.slot)
+                    .where(
+                        Fingerprint.device_id == device.id,
+                        Fingerprint.user_id == event.approver_1_id,
+                    )
+                    .limit(1)
                 )
-                .limit(1)
+                is not None
             )
-            is None
-        ):
-            return "UNKNOWN_FINGERPRINT"
+            has_pin = self.db.get(PinCredential, (device.door_id, event.approver_1_id)) is not None
+            if not has_fp and not has_pin:
+                return "UNKNOWN_PIN" if event.auth_method == "PIN" else "UNKNOWN_FINGERPRINT"
         for person in people.values():
             reason = self.identity_denial(person, security, now)
             if reason:
@@ -214,8 +279,12 @@ class PolicyService:
             return "GRANTED", "ACCESS_GRANTED", None, None, person.name
         if pending:
             first = people[pending.first_user_id]
-            mapping = self.db.get(Fingerprint, (pending.device_id, pending.first_slot))
-            if mapping is None or mapping.user_id != first.id or self.identity_denial(first, security, now):
+            if pending.first_slot is not None:
+                mapping = self.db.get(Fingerprint, (pending.device_id, pending.first_slot))
+                first_ok = mapping is not None and mapping.user_id == first.id
+            else:
+                first_ok = self.db.get(PinCredential, (device.door_id, first.id)) is not None
+            if not first_ok or self.identity_denial(first, security, now):
                 self.end_dual(pending, now, "DUAL_POLICY_CHANGED")
                 self.db.flush()
             elif first.id == person.id:
@@ -335,7 +404,7 @@ class PolicyService:
         door_alerts = self.db.scalars(
             select(SecurityAlert).where(
                 SecurityAlert.door_id == security.door_id,
-                SecurityAlert.kind == "DOOR_LEFT_OPEN",
+                SecurityAlert.kind.in_(("DOOR_LEFT_OPEN", "LOITERING_SUSPECTED", "TAILGATING_SUSPECTED")),
                 SecurityAlert.at > start,
                 SecurityAlert.at <= now,
             )

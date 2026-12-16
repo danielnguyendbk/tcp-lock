@@ -1,0 +1,17 @@
+{
+  "name": "AS608 UART emulator",
+  "author": "TCP-Lock",
+  "pins": ["VCC", "GND", "RX", "TX"],
+  "controls": [
+    {
+      "id": "finger",
+      "label": "Finger (0 absent, 1 slot 12, 2 slot 13, 3 new)",
+      "type": "range", "min": 0, "max": 3, "step": 1
+    },
+    {
+      "id": "fault",
+      "label": "UART fault (0 normal, 1 timeout, 2 checksum)",
+      "type": "range", "min": 0, "max": 2, "step": 1
+    }
+  ]
+}

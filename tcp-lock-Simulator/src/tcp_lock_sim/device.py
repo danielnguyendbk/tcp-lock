@@ -352,7 +352,7 @@ class Simulator:
             or not 0 < (expiry - now).total_seconds() <= 5
         ):
             return
-        if kind not in {"REMOTE_UNLOCK", "ENROLL"}:
+        if kind not in {"REMOTE_UNLOCK", "REMOTE_LOCK", "ENROLL"}:
             return
         if not self.store.first_receipt(id_, expiry.timestamp(), now.timestamp()):
             return
@@ -369,6 +369,12 @@ class Simulator:
                 reason = "POLICY_BLOCKED"
             if reason is None:
                 self.unlock()
+        elif kind == "REMOTE_LOCK":
+            if self.position != "CLOSED":
+                reason = "DOOR_OPEN"
+            else:
+                self.relock, self.actuator = 0.0, "LOCKED"
+                self.report_state()
         elif self.fail_enroll:
             reason = "ENROLL_FAILED"
         elif type(body.get("fingerprint_id")) is not int or not 1 <= body["fingerprint_id"] <= 65535:

@@ -12,6 +12,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Time,
+    UniqueConstraint,
     func,
     text,
 )
@@ -95,6 +96,28 @@ class Fingerprint(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("people.id"), index=True)
 
 
+class PinCredential(Base):
+    __tablename__ = "pin_credentials"
+    __table_args__ = (UniqueConstraint("door_id", "pin_digest", name="uq_pin_credentials_door_digest"),)
+
+    door_id: Mapped[str] = mapped_column(ForeignKey("doors.id"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("people.id"), primary_key=True, index=True)
+    pin_digest: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+
+
+class RetiredFingerprint(Base):
+    __tablename__ = "retired_fingerprints"
+    __table_args__ = (Index("ix_retired_fingerprints_device_slot", "device_id", "slot"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"))
+    slot: Mapped[int] = mapped_column(Integer)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("people.id"))
+    retired_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))
+    policy_version: Mapped[int] = mapped_column(Integer)
+
+
 class Permission(Base):
     __tablename__ = "permissions"
 
@@ -131,6 +154,7 @@ class AccessLog(Base):
     __tablename__ = "access_logs"
     __table_args__ = (
         CheckConstraint("result IN ('GRANTED','DENIED','PENDING','ERROR')", name="ck_access_logs_result"),
+        CheckConstraint("auth_method IN ('FINGERPRINT','PIN')", name="ck_access_logs_auth_method"),
         Index("ix_access_logs_at", "at", "event_id"),
         Index("ix_access_logs_door_at", "door_id", "at"),
         Index("ix_access_logs_user_at", "user_id", "at"),
@@ -141,6 +165,7 @@ class AccessLog(Base):
     door_id: Mapped[str] = mapped_column(ForeignKey("doors.id"))
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), index=True)
     fingerprint_id: Mapped[int | None]
+    auth_method: Mapped[str] = mapped_column(String(16), server_default="FINGERPRINT")
     actor: Mapped[str] = mapped_column(String(205))
     approver_1_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("people.id", name="fk_access_logs_approver_1"), index=True

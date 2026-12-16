@@ -25,3 +25,11 @@ playwright-report/
 test-results/
 output/playwright/
 .playwright-cli/
+
+# AI downloaded models, sample media, and local evidence
+tcp-lock-AI/models/*.onnx
+tcp-lock-AI/assets/videos/*.avi
+tcp-lock-AI/assets/videos/*.mp4
+tcp-lock-AI/assets/images/*.jpg
+tcp-lock-AI/assets/images/*.png
+output/ai-evidence/

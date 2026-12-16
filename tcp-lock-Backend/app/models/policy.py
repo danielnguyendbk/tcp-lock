@@ -42,7 +42,7 @@ class DualSession(Base):
     door_id: Mapped[str] = mapped_column(ForeignKey("doors.id"), primary_key=True)
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), index=True)
     first_user_id: Mapped[UUID] = mapped_column(ForeignKey("people.id"), index=True)
-    first_slot: Mapped[int] = mapped_column(Integer)
+    first_slot: Mapped[int | None] = mapped_column(Integer)
     expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), index=True)
 
 

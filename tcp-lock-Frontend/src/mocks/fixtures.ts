@@ -15,6 +15,7 @@ export function fixtures(now: number): Snapshot {
       { id: 'huy', code: 'NV-003', name: 'Lê Quốc Huy', active: false },
     ],
     fingerprints: [{ slot: 12, userId: 'an', deviceId }, { slot: 13, userId: 'linh', deviceId }],
+    pins: [{ userId: 'an', doorId, updatedAt: at(30) }],
     permissions: [{ userId: 'an', doorId, allow: true }, { userId: 'linh', doorId, allow: true }],
     schedules: [{ userId: 'an', doorId, days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' }],
     temporary: [],

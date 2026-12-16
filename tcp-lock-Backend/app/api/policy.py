@@ -9,7 +9,7 @@ from app.api.access import find_active_door, find_person, record
 from app.api.auth import CurrentAdmin, Db
 from app.engines.policy import Mode
 from app.models.policy import SecurityAlert, TemporaryAccess
-from app.models.schema import Device, Fingerprint
+from app.models.schema import Device, Fingerprint, PinCredential
 from app.services.policy import PolicyService
 
 router = APIRouter(tags=["policy"])
@@ -38,8 +38,9 @@ def create_temporary(door_id: str, payload: TemporaryInput, db: Db, admin: Curre
         .where(Device.door_id == door_id, Fingerprint.user_id == person.id)
         .limit(1)
     )
-    if not person.active or mapping is None:
-        raise HTTPException(409, "Người dùng cần đang hoạt động và có vân tay trên thiết bị cửa này.")
+    has_pin = db.get(PinCredential, (door_id, person.id)) is not None
+    if not person.active or (mapping is None and not has_pin):
+        raise HTTPException(409, "Người dùng cần đang hoạt động và có vân tay hoặc mã PIN tại cửa này.")
     grant = TemporaryAccess(
         door_id=door_id,
         user_id=person.id,

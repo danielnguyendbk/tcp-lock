@@ -36,8 +36,20 @@ test('Chrome làm việc qua FastAPI và PostgreSQL, duy trì phiên rồi đăn
   await page.getByLabel('Kết thúc').fill('12:00')
   await page.getByRole('button', { name: 'Lưu', exact: true }).click()
   await expect(page.getByRole('listitem').filter({ hasText: name }).getByText('T2 · 08:00–12:00')).toBeVisible()
+  await page.getByRole('link', { name: 'Mã PIN', exact: true }).click()
+  await expect(page).toHaveURL(/\/pins$/)
+  await page.getByRole('combobox', { name: 'Người dùng', exact: true }).selectOption({ label: name })
+  await page.getByLabel('Mã PIN (4–8 chữ số)').fill('246810')
+  await page.getByRole('button', { name: 'Lưu mã PIN', exact: true }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible()
+  expect(await page.evaluate(() => document.body.innerText)).not.toContain('246810')
+  await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: 'Gỡ', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Gỡ mã PIN', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Kiểm toán', exact: true }).click()
+  await expect(page.getByText('PIN_REMOVED', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('PIN_SET', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('SCHEDULE_CREATED', { exact: true }).first()).toBeVisible()
   await expect(page.getByText(new RegExp('DOOR-001/' + code + '/'))).toBeVisible()
   await page.getByRole('link', { name: 'Nhật ký', exact: true }).click()
@@ -87,4 +99,49 @@ test('Chrome confirms and persists security mode on the API database', async ({ 
     const response = await page.request.put(path, { data: initial, headers: { 'X-TCP-Lock-Request': 'web' } })
     expect(response.status()).toBe(204)
   }
-})
+})
+
+test('Chrome thao tác AI Edge thực tế: đăng ký khuôn mặt 1:1 và video inference qua FastAPI/PostgreSQL', async ({ page }) => {
+  const username = process.env.TCP_LOCK_ADMIN_USERNAME
+  const password = process.env.TCP_LOCK_ADMIN_PASSWORD
+  if (!username || !password) throw new Error('Set the test database admin credentials first.')
+
+  await page.goto('/ai')
+  await page.locator('[name=username]').fill(username)
+  await page.locator('[name=password]').fill(password)
+  await page.locator('.login form button').click()
+  await expect(page).toHaveURL(/\/ai$/)
+  await expect(page.getByRole('heading', { name: 'Giám sát AI Edge' })).toBeVisible()
+
+  const snap = await (await page.request.get('/api/snapshot')).json()
+  const activeUser = snap.people.find((p: { active: boolean }) => p.active)
+  expect(activeUser).toBeTruthy()
+
+  try {
+    await page.getByRole('tab', { name: 'Khuôn mặt (1:1)' }).click()
+    await page.getByRole('button', { name: 'Đăng ký khuôn mặt' }).click()
+    await expect(page.getByText('Đăng ký: COMPLETED')).toBeVisible()
+    await page.getByRole('button', { name: 'Kiểm tra 1:1' }).click()
+    await expect(page.getByText('Đối chiếu 1:1: KHỚP')).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Điều khiển mô phỏng' }).click()
+    await page.locator('[name=aiEnabled]').selectOption('true')
+    await page.locator('[name=sourceMode]').selectOption('video_file')
+    await page.getByRole('button', { name: 'Lưu cấu hình AI' }).click()
+    await expect(page.getByText('Đã cập nhật cấu hình AI vào PostgreSQL.')).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Giám sát Camera' }).click()
+    await expect(page.getByText('Video Simulation')).toBeVisible()
+    await expect(page.locator('.ai-preview-box img')).toBeVisible({ timeout: 8000 })
+  } finally {
+    await page.request.put('/api/ai/config', {
+      data: { aiEnabled: false, faceVerificationMode: 'FINGERPRINT_ONLY' },
+      headers: { 'X-TCP-Lock-Request': 'web' },
+    })
+    if (activeUser) {
+      await page.request.delete(`/api/ai/face/${activeUser.id}`, {
+        headers: { 'X-TCP-Lock-Request': 'web' },
+      })
+    }
+  }
+})

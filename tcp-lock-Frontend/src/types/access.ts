@@ -3,6 +3,7 @@ export type Outcome = 'success' | 'failure' | 'timeout'
 export type Status = 'PENDING' | 'EXECUTED' | 'FAILED' | 'TIMEOUT' | 'DENIED'
 export interface Command {
   id: string
+  kind?: string
   status: Status
   expiresAt: number
   reason?: string | null
@@ -27,6 +28,7 @@ export interface Door {
 }
 export interface Person { id: string; code: string; name: string; active: boolean }
 export interface Fingerprint { slot: number; userId: string; deviceId: string }
+export interface PinRecord { userId: string; doorId: string; updatedAt: string }
 export interface Permission { userId: string; doorId: string; allow: boolean }
 export interface Schedule { id?: string; userId: string; doorId: string; days: number[]; start: string; end: string }
 export interface Temporary { id: string; userId: string; start: string; end: string; revoked: boolean }
@@ -37,6 +39,7 @@ export interface Event {
   doorId: string
   result: 'GRANTED' | 'DENIED' | 'PENDING' | 'ERROR'
   reason: string
+  authMethod?: 'FINGERPRINT' | 'PIN'
   approverIds?: string[]
   source?: 'ONLINE' | 'OFFLINE'
 }
@@ -49,6 +52,7 @@ export interface Snapshot {
   door: Door
   people: Person[]
   fingerprints: Fingerprint[]
+  pins?: PinRecord[]
   permissions: Permission[]
   schedules: Schedule[]
   temporary: Temporary[]
@@ -66,7 +70,11 @@ export interface AccessService {
   read(): Snapshot | null
   subscribe(listener: () => void): () => void
   unlock(): void | Promise<void>
+  deleteFingerprint?(slot: number): Promise<void>
+  lock?(): Promise<void>
   enroll(userId: string, slot: number): void | Promise<void>
+  savePin?(userId: string, pin: string): void | Promise<void>
+  removePin?(userId: string): void | Promise<void>
   savePerson(person: Person): void | Promise<void>
   savePermission(userId: string, allow: boolean): void | Promise<void>
   saveSchedule(schedule: Schedule): void | Promise<void>
