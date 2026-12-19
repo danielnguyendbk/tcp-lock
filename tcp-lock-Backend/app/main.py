@@ -10,13 +10,11 @@ from sqlalchemy import text
 from app.api.access import router as access_router
 from app.api.auth import Db
 from app.api.auth import router as auth_router
-from app.api.device import router as device_router
-from app.api.policy import router as policy_router
+from app.api.edge import router as edge_router
 from app.api.realtime import Changes
 from app.api.realtime import router as realtime_router
 from app.mqtt.bridge import Bridge, Settings
 from app.mqtt.worker import watch_bridge
-from app.services.policy_worker import watch_policy
 
 
 @asynccontextmanager
@@ -25,12 +23,10 @@ async def lifespan(app: FastAPI):
     tasks = []
     bridge = None
     if environ.get("TCP_LOCK_MQTT_ENABLED") == "1":
-        bridge = Bridge(Settings.load(), app.state.changes)
+        bridge = app.state.bridge_factory(Settings.load(), app.state.changes)
         bridge.start()
         tasks.append(asyncio.create_task(watch_bridge(bridge, stop)))
     app.state.bridge = bridge
-    if bridge or environ.get("APP_ENV") != "test":
-        tasks.append(asyncio.create_task(watch_policy(stop, app.state.changes)))
     try:
         yield
     finally:
@@ -43,12 +39,13 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(
         title="TCP Lock",
-        version="0.4.0",
+        version="1.4.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
     )
 
+    app.state.bridge_factory = Bridge
     app.state.changes = Changes()
     app.state.bridge = None
 
@@ -77,8 +74,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router, prefix="/api")
     app.include_router(access_router, prefix="/api")
-    app.include_router(policy_router, prefix="/api")
-    app.include_router(device_router, prefix="/api")
+    app.include_router(edge_router, prefix="/api")
     app.include_router(realtime_router, prefix="/api")
     return app
 

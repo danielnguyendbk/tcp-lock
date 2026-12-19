@@ -15,6 +15,6 @@ it('shows enrollment progress and only confirms linkage after EXECUTED', () => {
   expect(view('ACCEPTED')).toContain('Đang đăng ký vân tay')
   expect(view('ACCEPTED')).not.toContain('Đã liên kết')
   expect(view('EXECUTED')).toContain('Đã liên kết vân tay')
-  expect(view('TIMEOUT')).toContain('Lệnh đã hết hạn')
+  expect(view('TIMEOUT')).toContain('chưa xác nhận kết quả')
   expect(view('FAILED')).toContain('Thao tác thất bại')
 })

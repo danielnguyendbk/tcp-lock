@@ -30,11 +30,16 @@ int main() {
           "Heartbeat exact UTC, UUID and boolean serialization");
     check(door_state_json(live, sample, event) == R"({"actuator":"UNLOCKED","connection_id":"01234567-89ab-4def-8123-456789abcdef","device_id":"ESP32-001","event_id":"11234567-89ab-4def-8123-456789abcdef","position":"CLOSED","schema_version":1,"timestamp":"2026-12-08T12:00:00.123456Z"})",
           "Door state exact independent position and actuator fields");
+    auto startup = sample;
+    startup.position = DoorPosition::open;
+    startup.actuator.reset();
+    check(heartbeat_json(live,startup,"startup",event)->find("\"actuator\":null") != std::string::npos,
+          "Boot with an open door publishes an unknown actuator");
     auto broken = sample;
     broken.actuator_ok.reset();
     check(!heartbeat_json(live, broken, "m55a-host", event) && !door_state_json(live, {}, event),
           "Unknown hardware health and uninitialized hardware suppress telemetry");
-    check(!door_state_json(live, unhealthy, event), "Door report cannot override unhealthy actuator");
+    check(door_state_json(live, unhealthy, event).has_value(), "Reed reports remain available when actuator health fails");
     auto invalid = live;
     invalid.connection = "invalid";
     check(!heartbeat_json(invalid, sample, "m55a-host", event) && !door_state_json(live, sample, "invalid"),

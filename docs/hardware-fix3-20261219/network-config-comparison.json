@@ -1,0 +1,11 @@
+{
+  "ssid": true,
+  "device": true,
+  "host": true,
+  "port": true,
+  "time_host": true,
+  "mqtt_password_matches_env": true,
+  "signing_key_matches_env": true,
+  "ca_matches_listener_pki": true,
+  "current_provision_identical": true
+}

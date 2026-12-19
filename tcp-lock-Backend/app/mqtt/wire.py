@@ -8,6 +8,8 @@ from uuid import UUID, uuid4
 
 from pydantic import AwareDatetime, BaseModel, Field, StrictBool
 
+from app.services.edge import Event, State
+
 PREFIX = "iot/v1/devices"
 MAX_PACKET = 65536
 MAX_SLOT = 65535
@@ -50,12 +52,14 @@ class WireMessage(BaseModel):
 
 
 class Heartbeat(WireMessage):
+    edge: State | None = None
+    journal: list[Event] = Field(default_factory=list, max_length=20)
     event_id: UUID
     firmware: str = Field(min_length=1, max_length=64)
     sensor_ok: StrictBool
     actuator_ok: StrictBool
     position: Literal["OPEN", "CLOSED"]
-    actuator: Literal["LOCKED", "UNLOCKED"]
+    actuator: Literal["LOCKED", "UNLOCKED"] | None
 
 
 def client_id() -> str:

@@ -1,15 +1,11 @@
-# API đăng ký vân tay
+# Enrollment theo thiết bị sở hữu dữ liệu
 
-Admin gọi `POST /api/doors/{door_id}/commands/enroll` với phiên đã xác thực, header web theo API hiện có và JSON gồm `requestId` (UUID idempotency), `userId` (UUID) và `fingerprintId` (số nguyên, giới hạn ứng dụng 1–65535). Cảm biến kiểm thêm capacity và trạng thái slot.
+POST /api/doors/{door}/commands/local với Admin cookie và X-TCP-Lock-Request=web. Body gồm requestId UUID, expected_revision và change có action ENROLL, user UUID và slot. slot=0 hoặc bỏ slot yêu cầu thiết bị chọn vị trí trống.
 
-HTTP 202 trả `id`, `status`, `reason` và `expiresAt` (UTC epoch milliseconds). Dùng `GET /api/snapshot?door_id=…` và theo dõi `enrollment` sau WebSocket invalidation.
+API kiểm online, revision xác nhận và thiết bị đang rảnh, tạo command EDGE và publish một lần. expires_at là hạn tiếp nhận 5 giây. complete_by là hạn hoàn tất 60 giây. Thiết bị kiểm lại revision và quyền, ghi receipt ACCEPTED trước lấy mẫu.
 
-| Trạng thái | Ý nghĩa |
-| --- | --- |
-| `PENDING` | Chờ thiết bị tiếp nhận; `expiresAt` là hạn nhận 5 giây. |
-| `ACCEPTED` | Thiết bị đang đăng ký; `expiresAt` là hạn hoàn tất. |
-| `EXECUTED` | Thiết bị có bằng chứng đã lưu trong hạn và backend đã commit mapping. |
-| `FAILED`, `DENIED` | Lỗi từ thiết bị, kết quả đối soát bị từ chối hoặc không đủ điều kiện phát lệnh. `reason` cho biết nguyên nhân. |
-| `TIMEOUT` | Quá hạn nhận hoặc hoàn tất. Kết quả phục hồi hợp lệ có thể cập nhật trạng thái sau đó. |
+ESP32 kiểm trùng với AS608, lấy hai mẫu cùng ngón tay, kiểm slot còn trống, lưu template rồi mapping bền vững. Nếu mapping không lưu được, xóa/vô hiệu slot vừa tạo. Web dùng snapshot có mapping và receipt EXECUTED để báo thành công.
 
-Gửi lại cùng `requestId` và đúng tham số trả lệnh cũ. Dùng lại mã với tham số khác hoặc gửi lệnh mới khi thiết bị đang xử lý sẽ nhận HTTP 409. Slot `RESERVED` hoặc `QUARANTINED` trả `SLOT_RECONCILIATION_REQUIRED` khi đề nghị cấp lại. Việc giải phóng slot cách ly cần điều tra trên chính thiết bị và xác nhận quyền sở hữu. API này không gửi hoặc nhận mẫu vân tay. [Giao thức MQTT](MQTT_CONTRACT.md#đăng-ký-vân-tay)
+DELETE_PRINT yêu cầu user/slot hiện tại và xác nhận UI. Thiết bị vô hiệu mapping bền vững trước lệnh xóa template. Thất bại sensor báo FAILED, vân tay vẫn bị từ chối mở cửa. Đối soát kết quả sau reconnect bằng command ID/receipt và snapshot, không tự gửi lại command timeout.
+
+Simulator mô phỏng slot/template và độ trễ sensor. Kết quả simulator không xác nhận hành vi AS608 vật lý. Ca kiểm hai lần lấy mẫu, nhấc ngón và mất nguồn giữa Store/commit còn cần chạy trên board.

@@ -85,9 +85,9 @@ int main() {
 
     constexpr auto key = "tcp-lock-public-test-vector";
     const auto canonical = tcp_lock::canonical_unsigned(
-        u8R"({"schema_version":1,"nested":{"nhãn":"Cửa phòng thử","items":[null,false,3],"active":true},"device_id":"ESP32-001","timestamp":"2026-12-07T05:00:00.123456+00:00","connection_id":"01234567-89ab-4def-8123-456789abcdef","signature":"ignored"})");
+        R"({"schema_version":1,"nested":{"nhãn":"Cửa phòng thử","items":[null,false,3],"active":true},"device_id":"ESP32-001","timestamp":"2026-12-07T05:00:00.123456+00:00","connection_id":"01234567-89ab-4def-8123-456789abcdef","signature":"ignored"})");
     require(canonical && *canonical ==
-        u8R"({"connection_id":"01234567-89ab-4def-8123-456789abcdef","device_id":"ESP32-001","nested":{"active":true,"items":[null,false,3],"nhãn":"Cửa phòng thử"},"schema_version":1,"timestamp":"2026-12-07T05:00:00.123456+00:00"})",
+        R"({"connection_id":"01234567-89ab-4def-8123-456789abcdef","device_id":"ESP32-001","nested":{"active":true,"items":[null,false,3],"nhãn":"Cửa phòng thử"},"schema_version":1,"timestamp":"2026-12-07T05:00:00.123456+00:00"})",
         "Python canonical JSON byte parity");
     require(tcp_lock::hmac_hex(*canonical, key) ==
         "2a68a8abd29fb1840d08704c1477c29e95eda5ca1a83432f42af35500cb18678", "Python HMAC vector");

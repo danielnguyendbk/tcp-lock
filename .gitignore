@@ -4,6 +4,7 @@
 node_modules/
 dist/
 dist-api/
+dist-demo/
 .ruff_cache/
 build/
 .venv/
@@ -28,3 +29,6 @@ playwright-report/
 test-results/
 output/playwright/
 .playwright-cli/
+
+# Private firmware/data backups
+/backups/

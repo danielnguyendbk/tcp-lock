@@ -1,0 +1,14 @@
+{
+  "verify-full-backup.log": true,
+  "verify-app.log": true,
+  "verify-prefix.log": true,
+  "verify-data-tail.log": true,
+  "provisioningUnchanged": true,
+  "appSha256": "c3bd6e7892f5e74041e69ccd4bbbd4e06d3ace1caa8508be5079782c63bc786d",
+  "appBytes": 1109440,
+  "backup": "backups/esp32-before-net-control-20261219-231442",
+  "originalPowerSave": 1,
+  "temporaryPowerSaveOffConfirmed": true,
+  "restoredPowerSaveConfirmed": 1,
+  "lanRestored": false
+}

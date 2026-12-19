@@ -1,0 +1,19 @@
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+PIN_KDF_SELFTEST ok=1
+PROVISION nvs=1 saved=1
+USB_OVERRIDE_WINDOW
+NET_DIAG state=wifi fault=0 wifi=6 ip=0.0.0.0 gateway=0.0.0.0 mask=0.0.0.0 rssi=0 bssid= heap=180248 stack=8608
+WIFI_DIAG associated channel=5 auth=3
+I (6875) esp_netif_handlers: sta ip: 192.168.0.188, mask: 255.255.255.0, gw: 192.168.0.1
+WIFI_DIAG got_ip ip=192.168.0.188
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=0 received=0 rejected=0 send_failed=0
+NET_DIAG ping=gateway sent=2 received=2
+NET_DIAG ping=broker sent=2 received=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-58 bssid=18:69:45:5A:0E:82 heap=176884 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=9 received=0 rejected=0 send_failed=1
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-55 bssid=18:69:45:5A:0E:82 heap=178812 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=19 received=0 rejected=0 send_failed=1
+NET_DIAG ping=gateway sent=2 received=0
+NET_DIAG ping=broker sent=2 received=0

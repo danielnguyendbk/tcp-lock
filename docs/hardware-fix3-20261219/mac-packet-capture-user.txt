@@ -1,0 +1,11 @@
+User-provided tcpdump on en0; filter limited to ARP involving .188/.252,
+ICMP involving .188, and UDP .188:18901. No packet payload dump requested.
+
+22:58:44.513672 da:28:c8:91:50:87 > ff:ff:ff:ff:ff:ff ARP Request who-has 192.168.0.188 tell 192.168.0.252
+22:59:31.969435 18:69:45:5a:0e:84 > da:28:c8:91:50:87 ARP Reply 192.168.0.1 is-at 18:69:45:5a:0e:84
+22:59:44.505550 da:28:c8:91:50:87 > ff:ff:ff:ff:ff:ff ARP Request who-has 192.168.0.188 tell 192.168.0.252
+23:00:09.527558 da:28:c8:91:50:87 > ff:ff:ff:ff:ff:ff ARP Request who-has 192.168.0.188 tell 192.168.0.252
+
+No frame from ESP32 appears in the supplied excerpt. Capture drop counters
+and the full capture are not supplied; this does not prove a specific router
+setting or identify exactly where packets were dropped.

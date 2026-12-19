@@ -8,10 +8,13 @@ if (!testDatabase || !/^postgresql(?:\+psycopg)?:\/\/[^@]+@(?:127\.0\.0\.1|local
 }
 const python = process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python'
 
+const scheme = process.env.TCP_LOCK_WEB_CERT ? 'https' : 'http'
+const baseURL = scheme + '://127.0.0.1:4174'
+
 export default defineConfig({
   testDir: './tests',
   testMatch: 'backend.spec.ts',
-  use: { baseURL: 'http://127.0.0.1:4174', channel: 'chrome' },
+  use: { baseURL, channel: 'chrome', ignoreHTTPSErrors: true },
   webServer: [
     {
       command: python + ' -m uvicorn app.main:app --host 127.0.0.1 --port 18081',
@@ -21,7 +24,7 @@ export default defineConfig({
     },
     {
       command: 'npm run preview:api -- --port 4174 --strictPort',
-      url: 'http://127.0.0.1:4174',
+      url: baseURL, ignoreHTTPSErrors: true,
       env: { TCP_LOCK_API_TARGET: apiTarget },
     },
   ],

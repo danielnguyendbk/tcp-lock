@@ -1,0 +1,12 @@
+{
+  "192.168.0.252": {
+    "tls": "FAIL",
+    "verify_code": 85,
+    "verify_message": "Missing Authority Key Identifier"
+  },
+  "localhost": {
+    "tls": "FAIL",
+    "verify_code": 85,
+    "verify_message": "Missing Authority Key Identifier"
+  }
+}

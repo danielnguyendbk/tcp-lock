@@ -1,0 +1,63 @@
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+PIN_KDF_SELFTEST ok=1
+PROVISION nvs=1 saved=1
+USB_OVERRIDE_WINDOW
+NET_DIAG power_save=1 read_result=0
+NET_DIAG state=wifi fault=0 wifi=6 ip=0.0.0.0 gateway=0.0.0.0 mask=0.0.0.0 rssi=0 bssid= heap=180380 stack=8608
+WIFI_DIAG associated channel=5 auth=3
+I (6870) esp_netif_handlers: sta ip: 192.168.0.188, mask: 255.255.255.0, gw: 192.168.0.1
+WIFI_DIAG got_ip ip=192.168.0.188
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=0 received=0 rejected=0 send_failed=0
+NET_DIAG ping=gateway sent=2 received=2
+NET_DIAG ping=broker sent=2 received=0
+HOST_SENT NET_DIAG_PS_OFF
+NET_DIAG ps_off=0 auto_restore_seconds=120
+NET_DIAG power_save=0 read_result=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-61 bssid=18:69:45:5A:0E:82 heap=178804 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=9 received=0 rejected=0 send_failed=1
+NET_DIAG power_save=0 read_result=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-60 bssid=18:69:45:5A:0E:82 heap=178924 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=19 received=0 rejected=0 send_failed=1
+NET_DIAG ping=gateway sent=2 received=2
+NET_DIAG ping=broker sent=1 received=0
+NET_DIAG power_save=0 read_result=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-59 bssid=18:69:45:5A:0E:82 heap=178920 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=29 received=0 rejected=0 send_failed=1
+HOST_SENT NET_DIAG_PS_OFF
+NET_DIAG ps_off=0 auto_restore_seconds=120
+NET_DIAG power_save=0 read_result=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-64 bssid=18:69:45:5A:0E:82 heap=178748 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+HOST_SENT NET_DIAG_RECONNECT
+WIFI_DIAG disconnected reason=8 rssi=-58
+NET_DIAG requested_reconnect_same_settings
+NET_DIAG power_save=0 read_result=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=6 ip=0.0.0.0 gateway=0.0.0.0 mask=0.0.0.0 rssi=0 bssid= heap=179616 stack=8608
+WIFI_DIAG associated channel=5 auth=3
+I (113306) esp_netif_handlers: sta ip: 192.168.0.188, mask: 255.255.255.0, gw: 192.168.0.1
+WIFI_DIAG got_ip ip=192.168.0.188
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=38 received=0 rejected=0 send_failed=1
+NET_DIAG ping=gateway sent=2 received=2
+NET_DIAG ping=broker sent=1 received=0
+NET_DIAG power_save=0 read_result=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-59 bssid=18:69:45:5A:0E:82 heap=176768 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=48 received=0 rejected=0 send_failed=1
+NET_DIAG power_save=0 read_result=0
+HOST_SENT NET_DIAG_PS_RESTORE
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-59 bssid=18:69:45:5A:0E:82 heap=178728 stack=8608
+NET_DIAG ps_restore=0 mode=1
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+NET_DIAG power_save=1 read_result=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-59 bssid=18:69:45:5A:0E:82 heap=178728 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=58 received=0 rejected=0 send_failed=1
+NET_DIAG ping=gateway sent=2 received=2
+NET_DIAG ping=broker sent=2 received=0
+NET_DIAG power_save=1 read_result=0
+NET_DIAG state=waiting_for_utc fault=3 wifi=3 ip=192.168.0.188 gateway=192.168.0.1 mask=255.255.255.0 rssi=-61 bssid=18:69:45:5A:0E:82 heap=178544 stack=8608
+NET_DIAG arp_gateway=18:69:45:5a:0e:84 arp_broker=unresolved
+BOOTSTRAP_DIAG host=192.168.0.252 port=18901 sent=67 received=0 rejected=0 send_failed=1

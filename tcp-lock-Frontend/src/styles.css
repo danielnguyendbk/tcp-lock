@@ -134,6 +134,15 @@ legend { font-size: .78rem; }
 .security-inspection { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 16px; }
 .security-inspection p { margin-top: 6px; font-size: .82rem; color: var(--muted); line-height: 1.55; }
 .risk-evidence { font-size: .76rem; min-width: 0; }
+.confirmed-settings { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.confirmed-settings > div { display: flex; justify-content: space-between; gap: 16px; }
+.confirmed-settings dt { color: var(--muted); }
+.confirmed-settings dd { margin: 0; flex-shrink: 0; font-weight: 600; }
+.module-records > li:has(.audit-changes) { flex-wrap: wrap; }
+.audit-changes { flex-basis: 100%; min-width: 0; order: 1; font-size: .76rem; }
+.audit-changes summary { cursor: pointer; padding-block: 10px; }
+.audit-changes ul { list-style: none; padding: 0; }
+.audit-changes li { overflow-wrap: anywhere; }
 .risk-evidence summary { cursor: pointer; display: list-item; padding-block: 14px; color: #2254b5; }
 .risk-evidence ul { list-style: none; padding: 0; margin: 0 0 10px; }
 .risk-evidence li { display: grid; gap: 4px; margin-bottom: 8px; overflow-wrap: anywhere; }

@@ -1,6 +1,0 @@
-# Prompt — paste into Codex
-Bạn là Senior Full-stack + IoT Engineer. Hãy đọc AGENTS.md, tài liệu nghiệp vụ DOCX gốc và các tài liệu hướng dẫn trong docs/. Repo hiện có web, FastAPI/PostgreSQL, Python Simulator/MQTT và firmware chính ESP32 Arduino tại `firmware/esp32-arduino/`. Sketch Arduino hiện chưa tích hợp với backend/web. Nhánh ESP-IDF/Wokwi đã được loại bỏ. Web PWA mobile-first dùng thương hiệu riêng; không copy thương hiệu hay ảnh tham chiếu vào app thật.
-
-Bắt đầu từ milestone còn thiếu trong IMPLEMENTATION_PLAN.md; không dựng lại các phần đã có. Tách quyết định policy khỏi mock UI, không giả vờ đã mở khóa vật lý. Cập nhật PROGRESS.md và README theo thay đổi. Chỉ ghi PASS cho kiểm thử đã chạy. Không deploy hay mua cloud.
-
-Các milestone tiếp theo (M2–M7) lần lượt xây FastAPI/PostgreSQL, policy engine, MQTT + Python Simulator, tích hợp sketch ESP32 Arduino hiện có, cloud staging và nghiệm thu phần cứng. Giữ một MQTT contract chung; không để UI trực tiếp điều khiển broker. Khi hoàn thiện phải chạy đủ 13 kịch bản SC và kiểm thử các failure case; không được đánh dấu pass nếu chưa chạy. Không tự ý thêm tính năng ngoài UC-01 đến UC-19. Nếu cần chọn default kỹ thuật chưa có trong tài liệu, ghi vào DECISIONS.md và giải thích.

@@ -2,11 +2,17 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-const apiProxy = { '/api': { target: process.env.TCP_LOCK_API_TARGET ?? 'http://127.0.0.1:18080', ws: true } }
+import { readFileSync } from 'node:fs'
+
+const cert = process.env.TCP_LOCK_WEB_CERT
+const key = process.env.TCP_LOCK_WEB_KEY
+if (Boolean(cert) !== Boolean(key)) throw new Error('Set both TCP_LOCK_WEB_CERT and TCP_LOCK_WEB_KEY.')
+const https = cert && key ? { cert: readFileSync(cert), key: readFileSync(key) } : undefined
+const apiProxy = { '/api': { target: process.env.TCP_LOCK_API_TARGET ?? 'http://127.0.0.1:18080', ws: true, headers: { 'X-Forwarded-Proto': https ? 'https' : 'http' } } }
 
 export default defineConfig({
-  server: { proxy: apiProxy },
-  preview: { proxy: apiProxy },
+  server: { proxy: apiProxy, https },
+  preview: { proxy: apiProxy, https },
   test: { include: ['tests/**/*.test.ts'] },
   plugins: [
     react(),

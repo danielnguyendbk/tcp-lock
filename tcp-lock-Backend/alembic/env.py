@@ -1,6 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
+import app.models.edge  # noqa: F401
 import app.models.mqtt  # noqa: F401
 import app.models.policy  # noqa: F401
 from alembic import context

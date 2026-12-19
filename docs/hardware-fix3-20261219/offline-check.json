@@ -1,0 +1,12 @@
+{
+  "device": "ESP32-001",
+  "virtual": false,
+  "offline": true,
+  "staleVisible": true,
+  "unlockButtonDisabled": true,
+  "remoteHttpStatus": 409,
+  "detail": "Thiết bị ngoại tuyến. Yêu cầu chưa được gửi.",
+  "commandUnchanged": true,
+  "revisionUnchanged": true,
+  "at": "2026-12-19T15:10:01.125Z"
+}

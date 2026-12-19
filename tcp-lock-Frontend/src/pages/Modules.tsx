@@ -1,3 +1,4 @@
+import { OperatingAudit, OperatingForm } from '../components/OperatingForm'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Fingerprint, Plus, Wifi } from 'lucide-react'
@@ -5,18 +6,17 @@ import { Badge, CommandFeedback, Empty, Form, Heading, Modal, Notice, reasonText
 import { EventList } from './Dashboard'
 import type { MockAccess } from '../mocks/access'
 import type { AccessService, Evidence, Mode, Outcome, Person, Snapshot } from '../types/access'
-import { calendar, clock, utc } from '../services/time'
+import { calendar, clock } from '../services/time'
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? '')
-const weekdays = [[1, 'T2'], [2, 'T3'], [3, 'T4'], [4, 'T5'], [5, 'T6'], [6, 'T7'], [0, 'CN']] as const
-const stamp = (value: string) => calendar.format(new Date(value)) + ' · ' + clock.format(new Date(value)) + ' ICT'
+const stamp = (value: string | null) => !value ? 'Chưa rõ thời gian' : calendar.format(new Date(value)) + ' · ' + clock.format(new Date(value)) + ' ICT'
 
 function List({ children, empty }: { children: ReactNode[]; empty: string }) {
   return children.length ? <ul className="records module-records">{children}</ul> : <Empty>{empty}</Empty>
 }
 
-function Row({ title, meta, children }: { title: string; meta: string; children?: ReactNode }) {
-  return <li><span className="record-main"><strong>{title}</strong><small>{meta}</small></span>{children}</li>
+function Row({ title, meta, children }: { title: string; meta?: string; children?: ReactNode }) {
+  return <li><span className="record-main"><strong>{title}</strong>{meta && <small>{meta}</small>}</span>{children}</li>
 }
 
 function EvidenceList({ evidence }: { evidence?: Evidence[] }) {
@@ -47,36 +47,19 @@ interface ModuleProps {
 export function Modules({ page, data, service, simulator, now, browserOnline }: ModuleProps) {
   const [editing, setEditing] = useState<Person>()
   const [formOpen, setFormOpen] = useState(false)
-  const [scheduledUser, setScheduledUser] = useState('')
-  const [scheduleId, setScheduleId] = useState('')
-  const [removingPermission, setRemovingPermission] = useState<string>()
+  const [removingFingerprint, setRemovingFingerprint] = useState<number>()
+  const [pinType, setPinType] = useState<'ADMIN' | 'UNLOCK'>('UNLOCK')
   const [mutationError, setMutationError] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [lockdown, setLockdown] = useState<{ mode: Mode; dual: boolean }>()
   const [requestState, setRequestState] = useState<'ready' | 'loading' | 'error'>('ready')
   const { door, people } = data
-  const name = (id: string) => people.find(person => person.id === id)?.name ?? id
-  const peopleWithAccess = people.filter(person => data.permissions.some(item => item.userId === person.id && item.allow))
+  const name = (id: string | null) => people.find(person => person.id === id)?.name ?? id ?? 'Chưa gán tên'
   const pendingEnroll = data.enrollment?.status === 'PENDING' || data.enrollment?.status === 'ACCEPTED'
-  const deviceOnline = door.online && browserOnline && !data.stale
-  const selectedSchedule = data.schedules.find(item => simulator ? item.userId === scheduledUser : item.id === scheduleId)
-
-  async function deleteSchedule(id: string) {
-    setDeleting(true)
-    setMutationError('')
-    try {
-      await service.removeSchedule?.(id)
-      if (id === scheduleId) {
-        setScheduleId('')
-        setScheduledUser('')
-      }
-    } catch (error) {
-      setMutationError(error instanceof Error ? error.message : 'Không thể xóa khung giờ.')
-    } finally {
-      setDeleting(false)
-    }
-  }
-
+  const pendingDelete = data.deletion?.status === 'PENDING' || data.deletion?.status === 'ACCEPTED'
+  const fingerprintBusy = pendingEnroll || pendingDelete || data.command?.status === 'PENDING' ||
+    data.change?.status === 'PENDING' || data.change?.status === 'ACCEPTED'
+  const deviceOnline = door.online && browserOnline && !data.stale && Boolean(simulator || data.localFirst && door.policyVersion)
   async function runAction(update: () => void | Promise<void>) {
     setDeleting(true)
     setMutationError('')
@@ -89,11 +72,21 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
     }
   }
 
-  const refreshAction = service.refresh && <button className="secondary" disabled={deleting} onClick={() => { void runAction(() => service.refresh!()) }}>Làm mới</button>
-  const tempUsers = people.filter(person => person.active && data.fingerprints.some(fp => fp.userId === person.id))
+  const refreshAction = service.refresh && <button className="secondary" disabled={deleting || !deviceOnline} onClick={() => { void runAction(() => service.refresh!()) }}>Làm mới</button>
   const mutationFeedback = mutationError && <p className="padded form-error" role="alert">{mutationError}</p>
+  const personForm = formOpen && <Modal title={editing ? 'Sửa người dùng' : 'Thêm người dùng'} onClose={() => setFormOpen(false)}>
+    {editing && <p>Vân tay: {data.fingerprints.filter(fp => fp.userId === editing.id).map(fp => 'ID ' + fp.slot).join(', ') || 'Chưa liên kết'}</p>}
+    <Form disabled={!deviceOnline || fingerprintBusy} submit={async values => {
+      await service.savePerson({ id: editing?.id ?? crypto.randomUUID(), name: field(values, 'name'), active: values.has('active') })
+      setFormOpen(false)
+    }}><label>Họ tên<input name="name" required maxLength={100} defaultValue={editing?.name} /></label>
+      <label className="check"><input name="active" type="checkbox" defaultChecked={editing?.active ?? true} /> Đang hoạt động</label>
+    </Form>
+  </Modal>
 
   switch (page) {
+    case 'settings':
+      return <><Heading title="Cài đặt cửa" description={simulator ? 'Cấu hình dữ liệu mô phỏng trong trình duyệt.' : 'Điều chỉnh vận hành và theo dõi thiết bị xác nhận.'} /><OperatingForm data={data} service={service} online={deviceOnline} /></>
     case 'devices':
       return <><Heading title="Thiết bị" description={simulator ? 'Kết nối, heartbeat và trạng thái thiết bị mẫu.' : 'Thiết bị đã đăng ký và heartbeat gần nhất.'} action={simulator && <Link className="secondary" to="/simulator">Bộ mô phỏng</Link>} />
         <div className="panel"><div className="section-head"><h2>Thiết bị đã đăng ký</h2><button className="secondary" disabled={requestState === 'loading'} onClick={async () => {
@@ -116,99 +109,73 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
             </Link>}
         </div>
       </>
+    case 'pins':
+      return <><Heading title="Mã PIN" description={door.name} /><section className="panel padded">
+        <p>PIN mở cửa dùng chung. PIN quản trị bảo vệ menu tại khóa.</p>
+        {location.protocol !== 'https:' && service.changePin && <Notice>Cần mở trang qua HTTPS để gửi PIN.</Notice>}
+        {!service.changePin && <Notice>Đổi PIN qua web cần kết nối API với thiết bị hỗ trợ.</Notice>}
+        <Form disabled={!deviceOnline || !service.changePin || location.protocol !== 'https:'} label="Gửi yêu cầu đổi PIN" submit={async values => {
+          const pin = field(values, 'newPin')
+          if (pin !== field(values, 'repeat')) throw new Error('Hai lần nhập PIN mới chưa khớp.')
+          await service.changePin!(pinType, pin, field(values, 'current'), field(values, 'password'))
+        }}>
+          <label>Loại PIN<select value={pinType} onChange={e => setPinType(e.target.value as typeof pinType)}><option value="UNLOCK">PIN mở cửa</option><option value="ADMIN">PIN quản trị</option></select></label>
+          <label>Mật khẩu tài khoản web<input type="password" name="password" autoComplete="current-password" required /></label>
+          {pinType === 'ADMIN' && <label>PIN quản trị hiện tại<input type="password" name="current" inputMode="numeric" pattern="[0-9]{6,8}" required /></label>}
+          <label>PIN mới (6–8 chữ số)<input type="password" name="newPin" inputMode="numeric" pattern="[0-9]{6,8}" autoComplete="new-password" required /></label>
+          <label>Nhập lại PIN mới<input type="password" name="repeat" inputMode="numeric" pattern="[0-9]{6,8}" autoComplete="new-password" required /></label>
+        </Form></section></>
     case 'users':
       return <><Heading title="Người dùng" description="Quản lý hồ sơ và quyền sử dụng tài khoản truy cập." action={
-        <button className="primary" onClick={() => { setEditing(undefined); setFormOpen(true) }}><Plus size={18} aria-hidden /> Thêm người dùng</button>} />
-        <div className="panel"><List empty="Chưa có người dùng.">{people.map(person => <Row key={person.id} title={person.name} meta={person.code}>
+        <button className="primary" disabled={!deviceOnline} onClick={() => { setEditing(undefined); setFormOpen(true) }}><Plus size={18} aria-hidden /> Thêm người dùng</button>} />
+        <div className="panel"><List empty="Chưa có người dùng.">{people.map(person => <Row key={person.id} title={person.name} meta={[person.code, data.fingerprints.filter(fp => fp.userId === person.id).map(fp => 'ID ' + fp.slot).join(', ')].filter(Boolean).join(' · ')}>
           <Badge tone={person.active ? 'good' : 'neutral'}>{person.active ? 'Hoạt động' : 'Vô hiệu hóa'}</Badge>
-          <button className="secondary" aria-label={'Sửa ' + person.name} onClick={() => { setEditing(person); setFormOpen(true) }}>Sửa</button>
+          <button className="secondary" disabled={!deviceOnline} aria-label={'Sửa ' + person.name} onClick={() => { setEditing(person); setFormOpen(true) }}>Sửa</button>
         </Row>)}</List></div>
-        {formOpen && <Modal title={editing ? 'Sửa người dùng' : 'Thêm người dùng'} onClose={() => setFormOpen(false)}>
-          <Form submit={async values => {
-            await service.savePerson({ id: editing?.id ?? crypto.randomUUID(), code: field(values, 'code'), name: field(values, 'name'), active: values.has('active') })
-            setFormOpen(false)
-          }}><label>Mã người dùng<input name="code" required maxLength={32} defaultValue={editing?.code} /></label>
-            <label>Họ tên<input name="name" required maxLength={100} defaultValue={editing?.name} /></label>
-            <label className="check"><input name="active" type="checkbox" defaultChecked={editing?.active ?? true} /> Đang hoạt động</label>
-          </Form>
-        </Modal>}
+        {personForm}
       </>
     case 'fingerprints':
       return <><Heading title="Vân tay" description={door.name + ' · ' + door.deviceId} />
         <div className="module-grid">
           <section className="panel"><div className="section-head"><h2>Vân tay đã liên kết</h2><Fingerprint size={20} aria-hidden /></div>
-            <List empty="Chưa liên kết vân tay.">{data.fingerprints.map(fp => <Row key={fp.deviceId + fp.slot} title={name(fp.userId)} meta={'ID ' + fp.slot + ' · ' + fp.deviceId} />)}</List>
+            <List empty="Chưa liên kết vân tay.">{data.fingerprints.map(fp => <Row key={fp.deviceId + fp.slot} title={name(fp.userId)} meta={'ID ' + fp.slot + ' · ' + fp.deviceId}>
+              <button className="secondary" disabled={!deviceOnline || fingerprintBusy || !people.some(person => person.id === fp.userId)} aria-label={'Gán tên ID ' + fp.slot} onClick={() => { setEditing(people.find(person => person.id === fp.userId)); setFormOpen(true) }}>Gán tên</button>
+              {service.deleteFingerprint && <button className="secondary" disabled={!deviceOnline || fingerprintBusy} onClick={() => setRemovingFingerprint(fp.slot)}>Xóa ID {fp.slot}</button>}
+            </Row>)}</List>
+            <CommandFeedback command={data.deletion} deletion simulated={Boolean(simulator || door.virtual)} />
           </section>
-          <section className="panel padded"><h2>Đăng ký vân tay</h2><p>{simulator || door.virtual ? 'Chọn người dùng và ID trên cảm biến mô phỏng.' : 'Chọn người dùng và ID vị trí trên cảm biến.'} Liên kết xuất hiện sau khi thiết bị xác nhận.</p>
-            <Form label="Bắt đầu đăng ký" disabled={!deviceOnline || pendingEnroll || data.command?.status === 'PENDING'} submit={values => service.enroll(field(values, 'user'), Number(values.get('slot')))}>
-              <UserSelect people={people.filter(person => person.active)} /><label>ID vân tay<input type="number" name="slot" min="1" max="65535" step="1" required /></label>
+          <section className="panel padded"><h2>Đăng ký vân tay</h2><p>Chọn người dùng và nhập ID muốn đăng ký, rồi đặt ngón tay theo hướng dẫn tại khóa. ID đã có mẫu sẽ bị từ chối.</p>
+            <Form label="Bắt đầu đăng ký" disabled={!deviceOnline || fingerprintBusy} submit={async values => {
+              await service.enroll(field(values, 'user'), Number(values.get('slot')))
+            }}>
+              <UserSelect people={people.filter(person => person.active)} />
+              <label>ID vân tay<input type="number" name="slot" min="1" max="65535" step="1" required /></label>
             </Form>
-            {!deviceOnline && <Notice>Đăng ký cần kết nối thiết bị đang hoạt động.</Notice>}
+            {!deviceOnline && <Notice>Đăng ký từ web cần kết nối thiết bị.</Notice>}
             <CommandFeedback command={data.enrollment} enrollment simulated={Boolean(simulator || door.virtual)} />
           </section>
         </div>
-      </>
-    case 'permissions':
-      return <><Heading title="Phân quyền" description={door.name + ' · Từ chối được ưu tiên khi kiểm tra quyền.'} />
-        <div className="module-grid"><section className="panel"><div className="section-head"><h2>Quyền hiện tại</h2></div>
-          <List empty="Chưa cấu hình quyền.">{data.permissions.map(item => <Row key={item.userId} title={name(item.userId)} meta={door.name}><Badge tone={item.allow ? 'good' : 'bad'}>{item.allow ? 'Cho phép' : 'Từ chối'}</Badge>{service.removePermission && <button className="secondary" aria-label={'Gỡ quyền của ' + name(item.userId)} onClick={() => setRemovingPermission(item.userId)}>Gỡ</button>}</Row>)}</List>
-        </section><section className="panel padded"><h2>Cập nhật quyền</h2><Form submit={values => service.savePermission(field(values, 'user'), values.get('policy') === 'allow')}>
-          <UserSelect people={people} /><label>Quyền vào cửa<select name="policy"><option value="allow">Cho phép</option><option value="deny">Từ chối</option></select></label>
-        </Form></section></div>
-        {removingPermission && <Modal title="Gỡ quyền vào cửa" onClose={() => setRemovingPermission(undefined)}>
-          <p>Gỡ quyền của {name(removingPermission)} và xóa các khung giờ gắn với quyền này.</p>
-          <Form label="Xác nhận gỡ quyền" submit={async () => {
-            await service.removePermission?.(removingPermission)
-            setRemovingPermission(undefined)
+        {personForm}
+        {removingFingerprint !== undefined && service.deleteFingerprint && <Modal title={'Xóa vân tay ID ' + removingFingerprint} onClose={() => setRemovingFingerprint(undefined)}>
+          <p>Khóa vô hiệu liên kết trước khi xóa mẫu và xác nhận kết quả.</p>
+          <Form disabled={!deviceOnline || fingerprintBusy} label="Gửi yêu cầu xóa" submit={async () => {
+            await service.deleteFingerprint!(removingFingerprint)
+            setRemovingFingerprint(undefined)
           }}>{null}</Form>
         </Modal>}
       </>
-    case 'schedules':
-      return <><Heading title="Lịch truy cập" description="Giờ Việt Nam · Bao gồm giờ bắt đầu, loại trừ giờ kết thúc." />
-        <div className="module-grid"><section className="panel"><div className="section-head"><h2>Lịch đã cấu hình</h2></div>
-          <List empty="Chưa có lịch truy cập.">{data.schedules.map(item => <Row key={item.id ?? item.userId} title={name(item.userId)} meta={weekdays.filter(([id]) => item.days.includes(id)).map(([, label]) => label).join(', ') + ' · ' + item.start + '–' + item.end}>
-            {item.id && <><button className="secondary" onClick={() => { setScheduledUser(item.userId); setScheduleId(item.id!) }}>Sửa</button><button className="secondary" disabled={deleting} onClick={() => { void deleteSchedule(item.id!) }}>Xóa</button></>}
-          </Row>)}</List>
-          {mutationError && <p className="padded form-error" role="alert">{mutationError}</p>}
-        </section><section className="panel padded"><h2>{simulator || scheduleId ? 'Cập nhật khung giờ' : 'Thêm khung giờ'}</h2>
-          {scheduleId && <button className="text-link" onClick={() => setScheduleId('')}>Thêm khung giờ khác</button>}
-          <label>Người dùng<select value={scheduledUser} disabled={Boolean(scheduleId)} onChange={event => { setScheduledUser(event.target.value); setScheduleId('') }}><option value="">Chọn người dùng có quyền</option>{peopleWithAccess.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
-          {scheduledUser && <Form key={scheduledUser + scheduleId} submit={async values => {
-            await service.saveSchedule({ id: scheduleId || undefined, userId: scheduledUser, doorId: door.id, days: values.getAll('day').map(Number), start: field(values, 'start'), end: field(values, 'end') })
-            if (!simulator) { setScheduledUser(''); setScheduleId('') }
-          }}>
-            <fieldset><legend>Ngày trong tuần</legend><div className="day-picker">{weekdays.map(([id, label]) => <label key={id} className="check"><input type="checkbox" name="day" value={id} defaultChecked={selectedSchedule?.days.includes(id)} /> {label}</label>)}</div></fieldset>
-            <label>Bắt đầu<input type="time" name="start" defaultValue={selectedSchedule?.start} required /></label>
-            <label>Kết thúc<input type="time" name="end" defaultValue={selectedSchedule?.end} required /></label>
-          </Form>}
-        </section></div>
-      </>
-    case 'temporary-access':
-      return <><Heading title="Quyền tạm thời" description={'Cấp quyền theo khoảng thời gian tại ' + door.name + ' (giờ Việt Nam).'} action={refreshAction} />
-        {mutationFeedback}
-        <div className="module-grid"><section className="panel"><div className="section-head"><h2>Quyền đã cấp</h2></div>
-          <List empty="Chưa có quyền tạm thời.">{data.temporary.map(grant => {
-            const state = grant.revoked ? 'Đã thu hồi' : now > Date.parse(grant.end) ? 'Hết hạn' : now < Date.parse(grant.start) ? 'Chưa hiệu lực' : 'Đang hiệu lực'
-            return <Row key={grant.id} title={name(grant.userId)} meta={stamp(grant.start) + ' → ' + stamp(grant.end)}><Badge>{state}</Badge>
-              {!grant.revoked && now <= Date.parse(grant.end) && <button className="secondary" disabled={deleting} onClick={() => { void runAction(() => service.revokeTemporary(grant.id)) }}>Thu hồi</button>}
-            </Row>
-          })}</List>
-        </section><section className="panel padded"><h2>Cấp quyền tạm thời</h2>{!tempUsers.length && <Notice>Cần người dùng đang hoạt động với vân tay đã liên kết trên thiết bị.</Notice>}<Form disabled={!tempUsers.length} submit={values => service.saveTemporary(field(values, 'user'), utc(field(values, 'start')), utc(field(values, 'end')))}>
-          <UserSelect people={tempUsers} /><label>Bắt đầu<input type="datetime-local" name="start" required /></label><label>Hết hạn<input type="datetime-local" name="end" required /></label>
-        </Form></section></div>
-      </>
     case 'alerts':
       return <><Heading title="Cảnh báo" description={simulator ? 'Theo dõi và xử lý sự kiện của thiết bị mẫu.' : 'Theo dõi cảnh báo từ luật truy cập và báo cáo cảm biến.'} action={refreshAction} />{mutationFeedback}<section className="panel"><List empty="Chưa có cảnh báo.">{data.alerts.map(alert =>
-        <Row key={alert.id} title={alert.title} meta={alert.reason + ' · ' + stamp(alert.at)}>
+        <Row key={alert.id} title={reasonText[alert.reason] ?? alert.title} meta={alert.reason + ' · ' + stamp(alert.at)}>
           <Badge tone={alert.resolved ? 'good' : 'warn'}>{alert.resolved ? 'Đã xử lý' : 'Đang mở'}</Badge>
           <EvidenceList evidence={alert.evidence} />
-          {!alert.resolved && (alert.reason === 'DOOR_LEFT_OPEN' ? <small>Chờ cảm biến báo cửa đóng</small> : <button className="secondary" disabled={deleting} onClick={() => { void runAction(() => service.resolveAlert(alert.id)) }}>Xác nhận xử lý</button>)}
+          {!alert.resolved && (alert.reason === 'DOOR_LEFT_OPEN' ? <small>Chờ cảm biến báo cửa đóng</small> : <button className="secondary" disabled={deleting || !deviceOnline} onClick={() => { void runAction(() => service.resolveAlert(alert.id)) }}>Xác nhận xử lý</button>)}
         </Row>,
       )}</List></section></>
     case 'security':
       return <><Heading title="Bảo mật" description={'Chính sách hiện tại của ' + door.name + '.'} action={refreshAction} />{mutationFeedback}<div className="module-grid">
         <section className="panel padded"><h2>Chế độ đang áp dụng</h2><Badge tone={door.mode === 'LOCKDOWN' ? 'bad' : door.mode === 'ELEVATED' ? 'warn' : 'good'}>{door.mode}</Badge>
-          <p>{door.mode === 'LOCKDOWN' ? 'Đang chặn các yêu cầu truy cập.' : door.dual || door.mode === 'ELEVATED' ? 'Yêu cầu hai người xác nhận.' : 'Áp dụng quyền và khung giờ truy cập.'}</p>
+          <p>{door.mode === 'LOCKDOWN' ? 'Đang chặn các yêu cầu truy cập.' : door.dual || door.mode === 'ELEVATED' ? 'Yêu cầu hai người xác nhận.' : 'Khóa xác thực tại cửa.'}</p>
           {door.cooldownUntil && Date.parse(door.cooldownUntil) > now && <Notice>Tạm chặn quét · Còn {Math.ceil((Date.parse(door.cooldownUntil) - now) / 1000)} giây</Notice>}
           {data.approval && <Notice>{name(data.approval.userId)} đã xác nhận · Còn {Math.max(0, Math.ceil((data.approval.expiry - now) / 1000))} giây</Notice>}
           <Link className="text-link" to="/alerts">Xem cảnh báo <ChevronRight size={16} aria-hidden /></Link>
@@ -219,21 +186,22 @@ export function Modules({ page, data, service, simulator, now, browserOnline }: 
             <Link className="text-link" to="/logs">Xem sự kiện truy cập <ChevronRight size={16} aria-hidden /></Link>
           </div>
         </section>
-        <section className="panel padded"><h2>Cập nhật chính sách</h2><Form key={door.mode + String(door.dual)} disabled={deleting} submit={async values => {
+        <section className="panel padded"><h2>Cập nhật chính sách</h2><Form key={door.mode + String(door.dual)} disabled={deleting || !deviceOnline} submit={async values => {
           const next = { mode: field(values, 'mode') as Mode, dual: values.has('dual') }
           if (next.mode === 'LOCKDOWN' && door.mode !== 'LOCKDOWN') setLockdown(next)
           else await service.setSecurity(next.mode, next.dual)
         }}><label>Chế độ<select name="mode" defaultValue={door.mode ?? 'NORMAL'}><option value="NORMAL">Bình thường</option><option value="ELEVATED">Tăng cường</option><option value="LOCKDOWN">Phong tỏa</option></select></label>
           <label className="check"><input name="dual" type="checkbox" defaultChecked={door.dual} /> Yêu cầu hai người xác nhận</label>
         </Form></section></div>
+        <OperatingForm data={data} service={service} online={deviceOnline} />
         {lockdown && <Modal title="Xác nhận phong tỏa" onClose={() => setLockdown(undefined)}>
           <p>{simulator ? 'Chế độ này chặn truy cập và mở khóa từ xa trong phiên mô phỏng.' : 'Chế độ này chặn các yêu cầu truy cập tại cửa cho đến khi quản trị viên đổi chính sách.'}</p>{mutationFeedback}<div className="dialog-actions">
-            <button className="secondary" onClick={() => setLockdown(undefined)}>Hủy</button><button className="danger" disabled={deleting} onClick={() => { void runAction(async () => { await service.setSecurity(lockdown.mode, lockdown.dual); setLockdown(undefined) }) }}>Bật phong tỏa</button>
+            <button className="secondary" onClick={() => setLockdown(undefined)}>Hủy</button><button className="danger" disabled={deleting || !deviceOnline} onClick={() => { void runAction(async () => { await service.setSecurity(lockdown.mode, lockdown.dual); setLockdown(undefined) }) }}>Bật phong tỏa</button>
           </div>
         </Modal>}
       </>
     case 'audit':
-      return <><Heading title="Nhật ký kiểm toán" description="Thao tác của quản trị viên mẫu." /><div className="panel"><List empty="Chưa có thao tác quản trị.">{data.audit.map(item => <Row key={item.id} title={item.action} meta={[item.target, item.actor, stamp(item.at)].filter(Boolean).join(' · ')} />)}</List></div></>
+      return <><Heading title="Nhật ký kiểm toán" description="Lịch sử thao tác quản trị." /><div className="panel"><List empty="Chưa có thao tác quản trị.">{data.audit.map(item => <Row key={item.id} title={item.action} meta={[item.target, item.actor, stamp(item.at)].filter(Boolean).join(' · ')}><OperatingAudit details={item.details} /></Row>)}</List></div></>
     case 'simulator':
       if (!simulator) return null
       return <><Heading title="Bộ mô phỏng" description="Điều khiển dữ liệu thiết bị mẫu trong phiên trình duyệt." />

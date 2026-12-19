@@ -10,9 +10,9 @@ namespace {
 using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
 
 bool valid(const Observation& sample) {
-    return sample.initialized && sample.sensor_ok && sample.actuator_ok &&
+    return sample.initialized && sample.sensor_ok.has_value() && sample.actuator_ok.has_value() &&
            (sample.position == DoorPosition::open || sample.position == DoorPosition::closed) &&
-           (sample.actuator == ActuatorCommand::locked || sample.actuator == ActuatorCommand::unlocked);
+           (!sample.actuator || sample.actuator == ActuatorCommand::locked || sample.actuator == ActuatorCommand::unlocked);
 }
 
 Json envelope(const SessionView& session) {
@@ -39,7 +39,8 @@ bool add_door(cJSON* json, const Observation& sample, std::string_view event_id)
     const std::string id(event_id);
     return cJSON_AddStringToObject(json, "event_id", id.c_str()) &&
            cJSON_AddStringToObject(json, "position", sample.position == DoorPosition::open ? "OPEN" : "CLOSED") &&
-           cJSON_AddStringToObject(json, "actuator", sample.actuator == ActuatorCommand::locked ? "LOCKED" : "UNLOCKED");
+           (sample.actuator ? cJSON_AddStringToObject(json, "actuator", sample.actuator == ActuatorCommand::locked ? "LOCKED" : "UNLOCKED") :
+                              cJSON_AddNullToObject(json, "actuator"));
 }
 
 }  // namespace
@@ -59,8 +60,7 @@ std::optional<std::string> heartbeat_json(const SessionView& session, const Obse
 std::optional<std::string> door_state_json(const SessionView& session, const Observation& sample,
                                            std::string_view event_id) {
     const auto json = envelope(session);
-    if (sample.sensor_ok != true || sample.actuator_ok != true ||
-        !add_door(json.get(), sample, event_id)) return std::nullopt;
+    if (!add_door(json.get(), sample, event_id)) return std::nullopt;
     return encode(json);
 }
 
@@ -98,8 +98,8 @@ void Telemetry::service(const std::optional<SessionView>& session, const Observa
             success = false;
         }
     }
-    // DoorReport has no health flags. Publish health first on transitions and suppress unhealthy samples.
-    if (changed && sample.sensor_ok == true && sample.actuator_ok == true && (success || !health_changed)) {
+    // DoorReport has no health flags; publish the reed/actuator state independently of peripheral health.
+    if (changed && (success || !health_changed)) {
         const auto door = door_state_json(*session, sample, event_id());
         if (door && publish("door/state", *door, 5)) sent_ = sample;
         else success = false;

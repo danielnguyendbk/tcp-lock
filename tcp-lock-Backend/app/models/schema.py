@@ -15,7 +15,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -84,6 +84,10 @@ class Device(Base):
     applied_policy_version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     sensor_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     opened_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    open_alarm_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    config_policy_floor: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    edge_snapshot: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    fingerprint_inventory_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
 
 
 class Fingerprint(Base):
@@ -92,7 +96,7 @@ class Fingerprint(Base):
 
     device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), primary_key=True)
     slot: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[UUID] = mapped_column(ForeignKey("people.id"), index=True)
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("people.id"), index=True)
 
 
 class Permission(Base):
@@ -165,4 +169,5 @@ class AuditLog(Base):
     admin_id: Mapped[UUID | None] = mapped_column(ForeignKey("admins.id"), index=True)
     action: Mapped[str] = mapped_column(String(64))
     target: Mapped[str] = mapped_column(String(128))
+    details: Mapped[dict | None] = mapped_column(JSONB)
     at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.clock_timestamp())

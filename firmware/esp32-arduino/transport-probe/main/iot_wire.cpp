@@ -204,7 +204,8 @@ bool valid_downlink(std::string_view json, std::string_view suffix, std::int64_t
     if (suffix == "command") {
         if (!valid_wire_uuid(field(node.get(), "command_id"))) return false;
         const std::string_view kind = field(node.get(), "kind");
-        if (kind != "REMOTE_UNLOCK" && kind != "ENROLL") return false;
+        if (kind != "REMOTE_UNLOCK" && kind != "ENROLL" && kind != "DELETE_PRINT" &&
+            kind != "EDGE" && kind != "KEYPAD_DENIED" && kind != "SET_KEYPAD_CODE") return false;
     } else if (suffix == "access/response") {
         if (!valid_wire_uuid(field(node.get(), "request_id"))) return false;
         const std::string_view result = field(node.get(), "result");

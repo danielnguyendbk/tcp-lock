@@ -1,0 +1,10 @@
+{
+  "verify-full-backup.log": true,
+  "verify-app.log": true,
+  "verify-prefix.log": true,
+  "verify-data-tail.log": true,
+  "provisioningUnchangedFromPreviousFlash": true,
+  "appSha256": "bb6f7a2f5eb610bfd7d9d589149e4f0a090196ec19f85cd6798ecdcefcf5c3e9",
+  "appBytes": 1107904,
+  "backup": "backups/esp32-before-net-diag-20261219-224356"
+}

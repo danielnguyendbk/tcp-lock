@@ -17,6 +17,14 @@ class DoorSecurity(Base):
     door_id: Mapped[str] = mapped_column(ForeignKey("doors.id"), primary_key=True)
     mode: Mapped[str] = mapped_column(String(9), server_default="NORMAL")
     dual_required: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    door_open_alarm_seconds: Mapped[int] = mapped_column(Integer, server_default="300")
+    failed_scan_lockout_threshold: Mapped[int | None] = mapped_column(
+        Integer().evaluates_none(), server_default="5"
+    )
+    failed_scan_cooldown_seconds: Mapped[int] = mapped_column(Integer, server_default="15")
+    relock_if_not_open_seconds: Mapped[int] = mapped_column(Integer, server_default="5")
+    dual_approval_window_seconds: Mapped[int] = mapped_column(Integer, server_default="30")
+    config_revision: Mapped[int] = mapped_column(Integer, server_default="1")
     cooldown_until: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     failures_reset_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
 

@@ -1,6 +1,7 @@
 ﻿#include "provision.h"
 #include "codec.h"
 #include "embedded.h"
+#include "edge.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -19,6 +20,8 @@ constexpr std::uint16_t time_port = 18901;
 std::int64_t anchor_utc, anchor_at, sent_at, next_query;
 std::string device, secret, time_host, nonce;
 WiFiUDP udp;
+std::uint32_t udp_sent, udp_received, udp_rejected, udp_failed;
+std::int64_t next_diagnostic;
 
 std::string random_nonce() {
     unsigned char b[16];
@@ -33,11 +36,18 @@ std::string random_nonce() {
 
 std::optional<std::int64_t> bootstrap() {
     const auto now = esp_timer_get_time();
+    if (now >= next_diagnostic) {
+        next_diagnostic = now + 30'000'000;
+        Serial.printf("BOOTSTRAP_DIAG host=%s port=%u sent=%lu received=%lu rejected=%lu send_failed=%lu\n",
+                      time_host.c_str(), unsigned(time_port), (unsigned long)udp_sent,
+                      (unsigned long)udp_received, (unsigned long)udp_rejected, (unsigned long)udp_failed);
+    }
     if (anchor_utc && now - anchor_at < 1'800'000'000LL) return anchor_utc + now - anchor_at;
     IPAddress ip;
     if (!ip.fromString(time_host.c_str()) || WiFi.status() != WL_CONNECTED) return std::nullopt;
     if (!nonce.empty()) {
         const auto size = udp.parsePacket();
+        if (size > 0) ++udp_received;
         if (size > 0 && size <= 192 && udp.remoteIP() == ip && udp.remotePort() == time_port) {
             char reply[192];
             const auto len = udp.read(reinterpret_cast<std::uint8_t*>(reply), size);
@@ -53,18 +63,20 @@ std::optional<std::int64_t> bootstrap() {
                 }
             }
         }
+        if (size > 0) ++udp_rejected;
         if (now - sent_at <= timeout) return std::nullopt;
         udp.stop();
         nonce.clear();
     }
     if (now < next_query) return std::nullopt;
     next_query = now + 3'000'000;
-    if (!udp.begin(0) || !udp.beginPacket(ip, time_port)) { udp.stop(); return std::nullopt; }
+    if (!udp.begin(0) || !udp.beginPacket(ip, time_port)) { ++udp_failed; udp.stop(); return std::nullopt; }
     nonce = random_nonce();
     const auto request = device + "|" + nonce;
     sent_at = esp_timer_get_time();
     udp.write(reinterpret_cast<const std::uint8_t*>(request.data()), request.size());
-    if (!udp.endPacket()) { nonce.clear(); udp.stop(); }
+    if (!udp.endPacket()) { ++udp_failed; nonce.clear(); udp.stop(); }
+    else ++udp_sent;
     return std::nullopt;
 }
 
@@ -108,7 +120,12 @@ std::optional<Config> usb_provision() {
     Serial.printf("PROVISION nvs=%u saved=%u\n", unsigned(storage), unsigned(config.has_value()));
     if (config) {
         Serial.println("USB_OVERRIDE_WINDOW");
-        if (line_until(esp_timer_get_time() + 3'000'000) == "BEGIN_PROVISION") {
+        const auto command = line_until(esp_timer_get_time() + 3'000'000);
+        if (command == "KEYPAD_SETUP") {
+            edge_setup_button();
+            Serial.println("KEYPAD_SETUP_CHECK_LCD");
+        }
+        if (command == "BEGIN_PROVISION") {
             Serial.println("USB_PROVISIONING_WINDOW");
         } else {
             if (storage) nvs_close(handle);
@@ -124,6 +141,12 @@ std::optional<Config> usb_provision() {
     while (esp_timer_get_time() < end) {
         const auto frame = line_until(end);
         if (!frame) break;
+        if (*frame == "KEYPAD_SETUP") {
+            edge_setup_button();
+            Serial.println("KEYPAD_SETUP_CHECK_LCD");
+            continue;
+        }
+        if (!edge_provision_allowed()) { Serial.println("CONFIRM_PAIRING_AT_LOCK"); continue; }
         auto proposed = decode_provision(*frame, false);
         if (!proposed || !valid_config(*proposed)) { Serial.println("PROVISION_INVALID"); continue; }
         if (proposed->persist) {

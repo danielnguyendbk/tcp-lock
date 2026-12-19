@@ -1,24 +1,24 @@
-# UC mapping (original priority; milestone proposal)
-All relevant UI shells in M1; implementation and verification in later milestones.
+# Ánh xạ use case theo DOCX phiên bản nội dung 1.4
 
-| UC | Module | Priority | Milestone |
-|---|---|---|---|
-| UC-01 | Users | Must | M2 |
-| UC-02 | Fingerprint enrollment | Must | M4/M5/M7 |
-| UC-03 | Access authorization | Must | M3/M4/M5 |
-| UC-04 | Permissions | Must | M2/M3 |
-| UC-05 | Schedules | Must | M2/M3 |
-| UC-06 | Temporary access | Should | M3 |
-| UC-07 | Auto-lock | Must | M4/M5 |
-| UC-08 | Door realtime | Must | M4/M5 |
-| UC-09 | Door left open | Must | M3/M4 |
-| UC-10 | Unauthorized access | Must | M3 |
-| UC-11 | Failed attempts | Must | M3/M4 |
-| UC-12 | Access/audit logs | Must | M2/M4 |
-| UC-13 | Dashboard | Must | M1/M4 |
-| UC-14 | Remote unlock | Should | M4 |
-| UC-15 | Dual authorization | Should | M3/M4 |
-| UC-16 | Adaptive security/lockdown | Should | M3/M4 |
-| UC-17 | Risk rules | Should | M3 |
-| UC-18 | Offline access/re-sync | Must | M4/M5/M7 |
-| UC-19 | Heartbeat | Must | M4 |
+| UC | Chức năng | Đường triển khai |
+| --- | --- | --- |
+| 01 Must | User cục bộ, Active/Disabled | edge.cpp menu, LocalLock.change, SAVE_USER, web Users |
+| 02 Must | Thêm/xóa vân tay | embedded.cpp AS608, edge.cpp mapping, ENROLL/DELETE_PRINT |
+| 03 Must | Vân tay/PIN tại cửa | edge.cpp access, LocalLock.access |
+| 04 Must | Tự khóa theo reed | DoorFsm, embedded_loop, Simulator.run |
+| 05 Must | Realtime/stale | heartbeat, Bridge, snapshot, WebSocket, Dashboard |
+| 06 Must | Cửa mở lâu | embedded_loop, edge_held_open, Simulator.sensor/run |
+| 07 Must | Từ chối trái phép | access + reason + journal |
+| 08 Must | Bộ đếm riêng/cooldown | edge.cpp attempt, LocalLock.attempt |
+| 09 Must | Access/audit | journal NVS/SQLite, edge_events, Logs/Audit |
+| 10 Must | Dashboard | React API mặc định, mode demo riêng |
+| 11 Should | Remote unlock | EDGE REMOTE_UNLOCK, receipt sau servo completion |
+| 12 Should | Dual cục bộ | access, monotonic deadline, approvers |
+| 13 Should | Security mode | menu + SECURITY, NVS, snapshot |
+| 14 Should | Risk cục bộ | score/risk_event, evidence, Alerts/Security |
+| 15 Must | Độc lập và sync | local_app, LocalLock, snapshot revision, event ACK |
+| 16 Must | Health/heartbeat | 10 giây, stale 30 giây, health riêng |
+| 17 Must | Cấu hình tại cửa/web | OPERATING, OperatingForm, revision |
+| 18 Must | Hai PIN, thay đổi tại cửa/web | setup/menu/PIN, reauth, HTTPS/MQTT TLS |
+
+Đây là ánh xạ mã nguồn. Trạng thái nghiệm thu phần mềm và phần cứng được ghi riêng trong TEST_PLAN.md và PROGRESS.md.

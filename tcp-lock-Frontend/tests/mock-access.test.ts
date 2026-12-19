@@ -17,7 +17,12 @@ describe('Adapter mô phỏng M1', () => {
     expect(service.read()).toMatchObject({ door: { actuator: 'UNLOCKED', position: 'CLOSED' }, command: { status: 'EXECUTED' } })
     service.setPosition('OPEN')
     vi.advanceTimersByTime(5000)
-    expect(service.read().door).toMatchObject({ actuator: 'LOCKED', position: 'OPEN' })
+    expect(service.read().door).toMatchObject({ actuator: 'UNLOCKED', position: 'OPEN' })
+    service.setPosition('CLOSED')
+    vi.advanceTimersByTime(1499)
+    expect(service.read().door.actuator).toBe('UNLOCKED')
+    vi.advanceTimersByTime(1)
+    expect(service.read().door.actuator).toBe('LOCKED')
     expect(service.read().audit[0].action).toBe('REMOTE_UNLOCK_BY_ADMIN')
   })
 
@@ -57,22 +62,17 @@ describe('Adapter mô phỏng M1', () => {
     expect(service.read().fingerprints).toContainEqual({ slot: 14, userId: 'an', deviceId: 'SIM-001' })
   })
 
-  it('kiểm tra ngày và giờ Việt Nam, loại trừ giờ kết thúc', () => {
+  it('xác thực vân tay Active theo dữ liệu khóa sau 24 giờ', () => {
+    vi.setSystemTime(new Date('2026-12-01T01:00:00Z'))
     service.scan(12)
     expect(service.read().events[0].result).toBe('GRANTED')
-    vi.setSystemTime(new Date('2026-11-30T11:00:00Z'))
-    service.scan(12)
-    expect(service.read().events[0].reason).toBe('OUTSIDE_SCHEDULE')
   })
 
-  it('quyền tạm gồm hai đầu mút và bị chặn bởi deny', () => {
-    service.saveTemporary('an', '2026-11-30T01:00:00Z', '2026-11-30T02:00:00Z')
-    vi.setSystemTime(new Date('2026-11-30T02:00:00Z'))
+  it('vô hiệu hóa user chặn vân tay đã liên kết', () => {
+    const person = service.read().people.find(p => p.id === 'an')!
+    service.savePerson({ ...person, active: false })
     service.scan(12)
-    expect(service.read().events[0].result).toBe('GRANTED')
-    service.savePermission('an', false)
-    service.scan(12)
-    expect(service.read().events[0].reason).toBe('NO_PERMISSION')
+    expect(service.read().events[0].reason).toBe('USER_DISABLED')
   })
 
   it('yêu cầu hai người khác nhau và chặn mở từ xa khi bật dual', () => {
@@ -97,7 +97,7 @@ describe('Adapter mô phỏng M1', () => {
 
   it('giải quyết cảnh báo cửa mở lâu khi cảm biến đóng lại', () => {
     service.setPosition('OPEN')
-    vi.advanceTimersByTime(20000)
+    vi.advanceTimersByTime(300000)
     expect(service.read().alerts[0]).toMatchObject({ reason: 'DOOR_LEFT_OPEN', resolved: false })
     service.setPosition('CLOSED')
     expect(service.read().alerts[0].resolved).toBe(true)

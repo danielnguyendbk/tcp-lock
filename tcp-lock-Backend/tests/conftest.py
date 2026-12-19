@@ -49,10 +49,3 @@ def client(credentials):
     with TestClient(app, headers=WEB) as test_client:
         assert test_client.post("/api/auth/login", json=credentials).status_code == 200
         yield test_client
-
-
-@pytest.fixture
-def person(client):
-    response = client.post("/api/users", json={"name": "Người dùng test", "code": "TT-" + uuid4().hex[:12]})
-    assert response.status_code == 201
-    return response.json()

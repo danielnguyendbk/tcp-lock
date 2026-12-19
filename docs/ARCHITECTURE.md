@@ -1,14 +1,23 @@
-# Architecture
+# Kiến trúc theo DOCX ngày 17/12/2026
+
 ```mermaid
 flowchart TD
-  A[React PWA] <-->|HTTPS REST + WebSocket| B[FastAPI]
-  B <--> C[(PostgreSQL)]
-  B <-->|MQTT| D[Broker]
-  D <--> E[Python virtual device]
-  F[ESP32 Arduino firmware] -. planned MQTT integration .-> D
+    K[Keypad và LCD] <--> E[ESP32 quyết định cục bộ]
+    E <--> N[(NVS user PIN verifier policy revision)]
+    E <--> F[AS608 template]
+    E --> A[Servo buzzer]
+    R[Reed và Exit] --> E
+    E <-->|MQTT TLS khi ghép nối| M[Mosquitto ACL theo device]
+    S[Python Simulator] <-->|Cùng hợp đồng| M
+    M <--> B[FastAPI Admin auth]
+    B <--> P[(PostgreSQL snapshot và journal)]
+    W[React responsive] <-->|HTTPS và WebSocket| B
 ```
-Backend owns admin identity, policy authoring, online authorization, audit and projections. The Python Simulator currently implements the MQTT device contract. The ESP32 Arduino sketch in `firmware/esp32-arduino/` is the primary hardware firmware, but it currently operates locally and is not connected to the broker or backend. Its sensor readings and actuator commands therefore do not appear in the web dashboard. Web never publishes MQTT directly. Backend stores event once before ACK, and publishes realtime only after committed update. ACK distinguishes accepted/executed/failed; unlock decision is separate from physical door state.
 
-M4 local Compose runs PostgreSQL and Mosquitto, with an isolated test profile. React, FastAPI and the Python simulator run as host processes for the Windows demo. The next hardware milestone is to connect the Arduino firmware to this backend contract and verify it on the actual ESP32 and sensors. The cloud Compose topology belongs to M6. Cloud: one VPS initially, HTTPS reverse proxy, broker TLS, no exposed DB, device ACL, volume backups and restore tests. Browser offline only caches static app shell; never queue unlock commands.
+Entry point backend là `app.main:app`, firmware là `integrated/main/local_app.cpp`, simulator là `tcp_lock_sim.device.Simulator`. Chức năng cục bộ khởi chạy trước provisioning mạng. Cấu hình mạng chỉ được nhận khi Admin mở ghép nối tại khóa. Template, salt và verifier không đồng bộ.
 
-Data entities from source: User, Fingerprint, Door, Device, AccessPermission, AccessSchedule, TemporaryAccess, AccessLog, Alert, AdminAuditLog, DeviceCommand, SecurityPolicy, DualApprovalSession, RiskEvent, DeviceHeartbeat. Add admin auth identity. Use UTC and per-door local timezone for schedules. Unique event IDs, unique (device_id, fingerprint_id), explicit foreign keys and audit history. Keep immutable logs and separate current projections.
+Migration 0010 thêm snapshot xác nhận vào devices, command có action/revision và bảng edge_events với khóa duy nhất theo device/event ID và device/sequence. Migration 0011 lưu metadata không bí mật của yêu cầu để phát hiện dùng lại command ID khác nội dung. Schema cũ được giữ để bảo toàn lịch sử. Entry point production chỉ đăng ký API đọc, auth, realtime và lệnh local có xác thực. Mã cấp quyền/lịch và hợp đồng runtime cũ đã được gỡ sau rà soát cuối.
+
+Đổi PIN yêu cầu HTTPS phía web và TLS phía broker. Backend chỉ giữ PIN trong RAM của request/publish. Giá trị bí mật không nằm trong DeviceCommand hoặc audit. Proxy phải chỉ tin header forwarded từ loopback hoặc reverse proxy đã cấu hình tin cậy.
+
+Chi tiết đồng bộ tại MQTT_CONTRACT.md. Cơ cấu thoát khẩn độc lập phần mềm/nguồn vẫn cần nghiệm thu trên phần cứng thực tế.

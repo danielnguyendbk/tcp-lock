@@ -1,0 +1,11 @@
+{
+  "transport-probe/main/iot_client.cpp": {
+    "matchesPreviouslyOnlineSource": true
+  },
+  "transport-probe/main/iot_client.h": {
+    "matchesPreviouslyOnlineSource": true
+  },
+  "transport-probe/main/iot_clock.cpp": {
+    "matchesPreviouslyOnlineSource": true
+  }
+}

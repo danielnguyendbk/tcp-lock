@@ -22,9 +22,9 @@ test('desktop xác nhận, chờ ACK và cập nhật chốt độc lập với 
   await requestUnlock(page)
   await expect(page.getByText('Đang chờ ACK mô phỏng…')).toBeVisible()
   await expect(page.getByText('Đã nhận ACK thực thi mô phỏng')).toBeVisible()
-  await expect(page.getByText('Chốt đã mở khóa', { exact: true })).toBeVisible()
+  await expect(page.getByText('Đã ra lệnh mở chốt', { exact: true })).toBeVisible()
   await expect(page.getByText('Đã đóng', { exact: true })).toBeVisible()
-  await expect(page.getByText('Chốt đang khóa', { exact: true })).toBeVisible({ timeout: 6500 })
+  await expect(page.getByText('Đã ra lệnh khóa', { exact: true }).first()).toBeVisible({ timeout: 6500 })
 })
 
 test('timeout, lỗi và stale chặn lệnh mở khóa', async ({ page }) => {
@@ -53,7 +53,6 @@ test('mobile quản lý người dùng, đăng ký vân tay và lọc nhật ký
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   await page.getByRole('link', { name: 'Người dùng', exact: true }).click()
   await page.getByRole('button', { name: 'Thêm người dùng' }).click()
-  await page.getByLabel('Mã người dùng').fill('NV-008')
   await page.getByLabel('Họ tên').fill('Mai Lan')
   await page.getByRole('button', { name: 'Lưu', exact: true }).click()
   await expect(page.getByText('Mai Lan')).toBeVisible()
@@ -64,10 +63,15 @@ test('mobile quản lý người dùng, đăng ký vân tay và lọc nhật ký
   await page.getByRole('button', { name: 'Bắt đầu đăng ký' }).click()
   await expect(page.getByText('Đã liên kết vân tay mô phỏng')).toBeVisible()
   await expect(page.getByText('ID 22 · SIM-001')).toBeVisible()
+  await page.getByRole('button', { name: 'Gán tên ID 22', exact: true }).click()
+  await expect(page.getByText('Vân tay: ID 22', { exact: true })).toBeVisible()
+  await page.getByLabel('Họ tên').fill('Mai Lan ID 22')
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'ID 22 · SIM-001' })).toContainText('Mai Lan ID 22')
   await page.getByRole('navigation', { name: 'Điều hướng di động' }).getByText('Nhật ký').click()
   await page.getByLabel('Kết quả').selectOption('DENIED')
   await expect(page.getByText('Vân tay chưa đăng ký')).toBeVisible()
-  await expect(page.getByText('Xác thực vân tay hợp lệ')).toHaveCount(0)
+  await expect(page.getByText('Truy cập hợp lệ')).toHaveCount(0)
 })
 
 test('manifest hợp lệ và app shell PWA tải lại khi ngoại tuyến', async ({ page, context, request }) => {
@@ -89,4 +93,17 @@ test('manifest hợp lệ và app shell PWA tải lại khi ngoại tuyến', as
   await page.reload()
   await expect(page.getByText('Trình duyệt ngoại tuyến.', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Yêu cầu mở khóa mô phỏng' })).toBeDisabled()
+})
+
+
+test('admin cập nhật cấu hình cửa', async ({ page }) => {
+  await enterDemo(page, '/settings')
+  await page.getByLabel('Cảnh báo cửa mở liên tục (phút)').fill('10')
+  await page.getByLabel('Khóa tạm sau số lần không nhận diện').selectOption('10')
+  await page.getByLabel('Thời gian khóa tạm (giây)').fill('30')
+  await page.getByLabel('Tự khóa nếu cửa chưa mở (giây)').fill('10')
+  await page.getByLabel('Chờ người xác nhận thứ hai (giây)').fill('60')
+  await page.getByRole('button', { name: 'Lưu cấu hình', exact: true }).click()
+  await expect(page.getByText('Thiết bị đã áp dụng cấu hình 2')).toBeVisible()
+  await expect(page.getByLabel('Cảnh báo cửa mở liên tục (phút)')).toHaveValue('10')
 })

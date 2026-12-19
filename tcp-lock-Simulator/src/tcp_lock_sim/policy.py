@@ -1,11 +1,29 @@
-import hashlib
-import hmac
 import json
-from datetime import UTC, datetime, time
-from zoneinfo import ZoneInfo
+from datetime import UTC, datetime
 
-ZONE = ZoneInfo("Asia/Ho_Chi_Minh")
-CACHE_TTL = 120
+DEFAULT_OPERATING = dict(
+    door_open_alarm_seconds=300,
+    failed_scan_lockout_threshold=5,
+    failed_scan_cooldown_seconds=15,
+    relock_if_not_open_seconds=5,
+    dual_approval_window_seconds=30,
+)
+
+
+def valid_operating(value):
+    if not isinstance(value, dict) or set(value) != set(DEFAULT_OPERATING):
+        return False
+    for name, minimum, maximum, step in [
+        ("door_open_alarm_seconds", 300, 3600, 60),
+        ("failed_scan_cooldown_seconds", 15, 300, 15),
+        ("relock_if_not_open_seconds", 5, 15, 1),
+        ("dual_approval_window_seconds", 30, 60, 5),
+    ]:
+        n = value[name]
+        if type(n) is not int or not minimum <= n <= maximum or n % step:
+            return False
+    n = value["failed_scan_lockout_threshold"]
+    return n is None or (type(n) is int and n in (5, 10, 15, 20))
 
 
 def canonical(value):
@@ -17,42 +35,3 @@ def instant(value):
     if parsed.utcoffset() is None:
         raise ValueError("Timestamp must include a timezone")
     return parsed.astimezone(UTC)
-
-
-def valid_signature(message, key):
-    if not isinstance(message, dict) or not isinstance(message.get("signature"), str):
-        return False
-    body = {name: value for name, value in message.items() if name != "signature"}
-    expected = hmac.new(key, canonical(body), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(message["signature"], expected)
-
-
-def evaluate(policy, slot, now):
-    if not policy["offline_allowed"] or policy["mode"] != "NORMAL" or policy["dual"]:
-        return "OFFLINE_POLICY_BLOCKED", None
-    when = policy["cooldown_until"]
-    if when and now < instant(when):
-        return "DEVICE_LOCKOUT", None
-    item = policy["entries"].get(str(slot))
-    if item is None:
-        return "UNKNOWN_FINGERPRINT", None
-    user_id = item["user_id"]
-    if not item["active"]:
-        return "USER_DISABLED", user_id
-    if item["allow"] is False:
-        return "NO_PERMISSION", user_id
-    if any(instant(grant["start"]) <= now <= instant(grant["end"]) for grant in item["temporary"]):
-        return "ACCESS_GRANTED", user_id
-    if item["allow"] is True:
-        local = now.astimezone(ZONE)
-        day = (local.weekday() + 1) % 7
-        if any(
-            day in window["days"]
-            and time.fromisoformat(window["start"]) <= local.time() < time.fromisoformat(window["end"])
-            for window in item["windows"]
-        ):
-            return "ACCESS_GRANTED", user_id
-        return "OUTSIDE_SCHEDULE", user_id
-    if any(instant(grant["end"]) < now for grant in item["temporary"]):
-        return "TEMP_ACCESS_EXPIRED", user_id
-    return "NO_PERMISSION", user_id

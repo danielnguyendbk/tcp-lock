@@ -1,0 +1,117 @@
+[
+  {
+    "case": "remote_unlock_and_relock_real_mqtt",
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/doors",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/devices",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/users",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/fingerprints",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/pins",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/logs",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/alerts",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/security",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/audit",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "mobile_width",
+    "path": "/settings",
+    "width": 390,
+    "pass": true
+  },
+  {
+    "case": "timeout_form_vs_applied",
+    "formValue": "10",
+    "appliedValue": 5
+  },
+  {
+    "case": "timeout_no_optimistic_apply",
+    "pass": true
+  },
+  {
+    "case": "timeout_no_late_replay",
+    "pass": true
+  },
+  {
+    "case": "offline_stale_and_remote_disabled",
+    "pass": true
+  },
+  {
+    "case": "wrong_pin_reauthentication_logs_out_ui",
+    "reproduced": true,
+    "serverSessionStatus": 200
+  },
+  {
+    "case": "browser_runtime_errors",
+    "errors": [
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script.",
+      "Failed to register a ServiceWorker for scope ('https://127.0.0.1:4174/') with script ('https://127.0.0.1:4174/sw.js'): An SSL certificate error occurred when fetching the script."
+    ],
+    "pass": false
+  }
+]

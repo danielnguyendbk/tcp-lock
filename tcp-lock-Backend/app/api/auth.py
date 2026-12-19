@@ -55,21 +55,11 @@ def current_admin(db: Db, token: Annotated[str | None, Cookie(alias=COOKIE)] = N
 CurrentAdmin = Annotated[Admin, Depends(current_admin)]
 
 
-@router.post("/login")
-def login(
-    payload: Credentials,
-    db: Db,
-    response: Response,
-    token: Annotated[str | None, Cookie(alias=COOKIE)] = None,
-):
-    admin = db.scalar(
-        select(Admin).where(Admin.username == normalize_username(payload.username)).with_for_update()
-    )
-    now = datetime.now(UTC)
+def verify_admin_password(db, admin, password, now, *, reauthenticate=False):
     if admin and admin.locked_until and admin.locked_until > now:
         raise HTTPException(429, "Tạm khóa đăng nhập. Thử lại sau 5 phút.")
     valid, upgraded_hash = passwords.verify_and_update(
-        payload.password.get_secret_value(),
+        password,
         admin.password_hash if admin else dummy_hash,
     )
     if not valid or admin is None or not admin.active:
@@ -81,11 +71,27 @@ def login(
             if admin.failed_attempts >= 8:
                 admin.locked_until = now + timedelta(minutes=5)
             db.commit()
+        if reauthenticate:
+            raise HTTPException(403, "Mật khẩu xác thực lại không đúng. Thay đổi chưa được gửi.")
         raise HTTPException(401, "Tên đăng nhập hoặc mật khẩu không đúng.")
     if upgraded_hash:
         admin.password_hash = upgraded_hash
     admin.failed_attempts = 0
     admin.locked_until = None
+
+
+@router.post("/login")
+def login(
+    payload: Credentials,
+    db: Db,
+    response: Response,
+    token: Annotated[str | None, Cookie(alias=COOKIE)] = None,
+):
+    admin = db.scalar(
+        select(Admin).where(Admin.username == normalize_username(payload.username)).with_for_update()
+    )
+    now = datetime.now(UTC)
+    verify_admin_password(db, admin, payload.password.get_secret_value(), now)
     db.execute(delete(AdminSession).where(AdminSession.expires_at <= now))
     if token and len(token) == 43:
         db.execute(delete(AdminSession).where(AdminSession.digest == digest(token)))

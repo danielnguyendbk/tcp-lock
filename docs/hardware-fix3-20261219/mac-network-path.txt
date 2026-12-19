@@ -1,0 +1,3 @@
+Network.framework TCP connection attempt to 192.168.0.188:80, no application data sent.
+Observed path twice: status=satisfied reason=notAvailable wifi=true.
+No localNetworkDenied reported for this probe. A satisfied path does not prove peer reachability or permissions for every other process.

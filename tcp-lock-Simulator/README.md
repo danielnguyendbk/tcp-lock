@@ -1,25 +1,18 @@
-# Python Simulator · M4
+# Python Simulator
 
-Thiết bị ảo Python giao tiếp qua Mosquitto. Cửa và chốt thay đổi độc lập. Buzzer được biểu diễn bằng log và bộ đếm. Simulator dùng ID vị trí mẫu để kiểm tra luồng enrollment, quét và quyết định.
+Entry point mặc định dùng khóa cục bộ theo DOCX ngày 17/12/2026. Không cấu hình MQTT vẫn khởi tạo và vận hành được. Dùng cùng Python environment đã cài requirements.lock của backend và simulator, đặt PYTHONPATH trỏ đến thư mục src.
 
-## Chạy cùng web
-
-Khởi động broker và FastAPI theo [Backend README](../tcp-lock-Backend/README.md). Từ root workspace, mở PowerShell thứ hai.
-
-```powershell
-. .\tcp-lock-Infra\scripts\mqtt-env.ps1
-$env:PYTHONPATH = Join-Path $TcpLockRoot 'tcp-lock-Simulator/src'
-Set-Location tcp-lock-Simulator
-..\tcp-lock-Backend\.venv\Scripts\python.exe -m tcp_lock_sim
+```sh
+PYTHONPATH=tcp-lock-Simulator/src tcp-lock-Backend/.venv/bin/python -m tcp_lock_sim --db /tmp/tcp-lock-demo.sqlite
 ```
 
-Có thể dùng venv riêng đã cài `requirements.lock`. Thêm `--daemon` để chạy nền, hoặc `--db <path>` để chọn file SQLite. Mỗi tiến trình mô phỏng tương ứng một thiết bị MQTT. Nếu SIM-001 đang chạy ở terminal khác, dừng tiến trình đó trước khi mở REPL cho cùng thiết bị.
+Lệnh `setup` hỏi hai PIN và xác nhận bằng nhập ẩn. `admin` xác thực PIN quản trị. `user Tên` tạo user và in UUID. `add UUID 1` enroll mô phỏng. `scan 1`, `pin`, `exit`, `open`, `close` dùng tại cửa. `disable UUID`, `enable UUID`, `delete UUID 1`, `change-pin ADMIN` hoặc `change-pin UNLOCK`, `mode LOCKDOWN single` dùng trong phiên Admin. `settings JSON` đặt cấu hình hợp lệ. `logout` đóng menu.
 
-- `status` xem phiên, cửa, chốt, phiên bản cache, số log chờ và kết quả quét gần nhất.
-- Tạo người dùng trên web, đăng ký slot ở trang **Vân tay**, cấp quyền và đặt lịch. Gõ `scan 12` nếu đã đăng ký slot 12 hoặc `scan unknown` để thử vân tay lạ.
-- `open` và `close` điều khiển cảm biến mẫu. Chốt tự khóa lại 5 giây sau khi mở.
-- `offline` ngắt MQTT. Sau ngưỡng heartbeat, web hiển thị dữ liệu cũ. Khi cache và đồng hồ còn hợp lệ, quét ngoại tuyến ghi log vào SQLite. `online` nối lại và gửi hàng đợi.
-- `enroll fail` / `enroll ok` chọn kết quả enrollment. `ack drop` / `ack ok` thử lệnh không có ACK và khôi phục xử lý bình thường.
-- `quit` đóng phiên. Test M4 sử dụng SIM-TEST, broker riêng và SQLite tạm.
+Để ghép web, cấu hình TCP_LOCK_MQTT_DEVICE_ID/HOST/PORT/DEVICE_PASSWORD/POLICY_KEY, CA_FILE khi TLS. Trong phiên Admin gọi `pair`, `online` kết nối lại, `offline` ngắt, `unpair` tháo ghép. Thông tin xác thực cục bộ vẫn nằm trong file SQLite. `status` chỉ in snapshot công khai.
 
-Chạy `tcp-lock-Infra/scripts/test-m4.ps1` bằng PowerShell từ root sau khi đã bật Mosquitto test và PostgreSQL test.
+Dữ liệu mô phỏng gồm slot có mẫu, mapping, PIN verifier, policy, revision, cooldown và journal. Không có thao tác quét sinh trắc học vật lý. Nhật ký tối đa 500 event, có số event mất. Dữ liệu SQLite tạo mới có quyền file 0600.
+
+```sh
+cd tcp-lock-Simulator
+../tcp-lock-Backend/.venv/bin/pytest -q
+```

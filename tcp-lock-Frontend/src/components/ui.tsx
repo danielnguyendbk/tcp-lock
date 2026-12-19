@@ -3,7 +3,7 @@ import { AlertCircle, X } from 'lucide-react'
 import type { Command } from '../types/access'
 
 export const reasonText: Record<string, string> = {
-  ACCESS_GRANTED: 'Xác thực vân tay hợp lệ',
+  ACCESS_GRANTED: 'Truy cập hợp lệ',
   UNKNOWN_FINGERPRINT: 'Vân tay chưa đăng ký',
   USER_DISABLED: 'Người dùng đã bị vô hiệu hóa',
   NO_PERMISSION: 'Không có quyền vào cửa',
@@ -12,6 +12,10 @@ export const reasonText: Record<string, string> = {
   SECOND_APPROVER_REQUIRED: 'Cần người thứ hai xác nhận',
   DUAL_APPROVAL_TIMEOUT: 'Hết thời gian chờ người thứ hai',
   DUAL_POLICY_CHANGED: 'Quyền hoặc chính sách đã thay đổi trong khi chờ',
+  INVALID_PIN: 'PIN mở cửa không đúng',
+  DUAL_FINGERPRINT_REQUIRED: 'Cần hai người xác nhận bằng vân tay',
+  LOCAL_DATA_ERROR: 'Dữ liệu tại khóa chưa sẵn sàng',
+  REVISION_CONFLICT: 'Dữ liệu tại khóa đã thay đổi. Hãy tải lại.',
   DEVICE_LOCKOUT: 'Thiết bị đang trong thời gian chờ bảo mật',
   DEVICE_DISABLED: 'Cửa hoặc thiết bị đã bị vô hiệu hóa',
   LOCKDOWN_ACTIVE: 'Cửa đang ở chế độ phong tỏa',
@@ -22,6 +26,9 @@ export const reasonText: Record<string, string> = {
   ENROLL_FAILED: 'Thiết bị báo đăng ký vân tay thất bại',
   ENROLLMENT_TIMEOUT: 'Hết thời gian hoàn tất đăng ký',
   ENROLLMENT_INTERRUPTED: 'Đăng ký bị gián đoạn',
+  FINGERPRINT_CANCELLED: 'Đã hủy trên bàn phím',
+  DELETE_PRINT_FAILED: 'Chưa xác nhận xóa mẫu trên thiết bị',
+  SLOT_BINDING_CHANGED: 'Liên kết vân tay đã thay đổi',
   SLOT_RECONCILIATION_REQUIRED: 'Cần đối soát slot trên cảm biến trước khi đăng ký',
   SLOT_OCCUPIED: 'Cảm biến báo slot đã có mẫu vân tay',
   SLOT_UNVERIFIED: 'Thiết bị chưa xác minh được slot còn trống',
@@ -54,13 +61,13 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>
 }
 
-export function CommandFeedback({ command, enrollment = false, simulated = true }: { command?: Command | null; enrollment?: boolean; simulated?: boolean }) {
+export function CommandFeedback({ command, enrollment = false, deletion = false, simulated = true }: { command?: Command | null; enrollment?: boolean; deletion?: boolean; simulated?: boolean }) {
   const text = command && {
     PENDING: enrollment ? (simulated ? 'Đang chờ thiết bị mô phỏng xác nhận vân tay…' : 'Đang chờ thiết bị xác nhận vân tay…') : simulated ? 'Đang chờ ACK mô phỏng…' : 'Đang chờ ACK thiết bị…',
-    ACCEPTED: simulated ? 'Thiết bị mô phỏng đang đăng ký vân tay…' : 'Đang đăng ký vân tay. Làm theo hướng dẫn trên thiết bị.',
-    EXECUTED: enrollment ? (simulated ? 'Đã liên kết vân tay mô phỏng' : 'Đã liên kết vân tay') : simulated ? 'Đã nhận ACK thực thi mô phỏng' : 'Đã nhận ACK thực thi từ thiết bị',
+    ACCEPTED: deletion ? 'Đang xóa mẫu trên cảm biến…' : !enrollment ? 'Thiết bị đang xử lý lệnh…' : simulated ? 'Thiết bị mô phỏng đang đăng ký vân tay…' : 'Đang đăng ký vân tay. Làm theo hướng dẫn trên thiết bị.',
+    EXECUTED: deletion ? 'Đã xóa vân tay' : enrollment ? (simulated ? 'Đã liên kết vân tay mô phỏng' : 'Đã liên kết vân tay') : simulated ? 'Đã nhận ACK thực thi mô phỏng' : 'Đã nhận ACK thực thi từ thiết bị',
     FAILED: 'Thao tác thất bại',
-    TIMEOUT: 'Lệnh đã hết hạn',
+    TIMEOUT: 'Hết thời gian chờ, chưa xác nhận kết quả',
     DENIED: 'Yêu cầu bị từ chối',
   }[command.status]
   return <div role="status" className={command ? 'feedback ' + command.status.toLowerCase() : ''}>
@@ -92,7 +99,7 @@ export function Form({ submit, children, label = 'Lưu', disabled = false }: {
   const [busy, setBusy] = useState(false)
   async function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || disabled) return
     setError('')
     setBusy(true)
     try {

@@ -1,0 +1,41 @@
+[
+  {
+    "id": "d19576d9-e15e-4b53-8512-8ee1d3e78f56",
+    "at": "2026-12-19T14:26:50.732033+00:00",
+    "action": "SECURITY",
+    "target": "SIM-TEST",
+    "actor": "LOCAL_ADMIN",
+    "details": {
+      "at": "2026-12-19T14:26:50.732033Z",
+      "id": "d19576d9-e15e-4b53-8512-8ee1d3e78f56",
+      "kind": "AUDIT",
+      "method": "LOCAL_ADMIN",
+      "reason": "SECURITY",
+      "result": "APPLIED",
+      "evidence": [],
+      "revision": 8,
+      "sequence": 8,
+      "approvers": []
+    }
+  },
+  {
+    "id": "583bf67b-670e-4d26-be3f-0fa4f2a8905a",
+    "at": "2026-12-19T14:26:49.231401+00:00",
+    "action": "SECURITY",
+    "target": "SIM-TEST",
+    "actor": "WEB_ADMIN",
+    "details": {
+      "at": "2026-12-19T14:26:49.231401Z",
+      "id": "583bf67b-670e-4d26-be3f-0fa4f2a8905a",
+      "kind": "AUDIT",
+      "method": "WEB_ADMIN",
+      "reason": "SECURITY",
+      "result": "APPLIED",
+      "evidence": [],
+      "revision": 6,
+      "sequence": 6,
+      "approvers": [],
+      "command_id": "7623f468-27db-4b3e-a2c7-a045364093b7"
+    }
+  }
+]

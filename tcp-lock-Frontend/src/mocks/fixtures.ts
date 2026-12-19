@@ -15,9 +15,6 @@ export function fixtures(now: number): Snapshot {
       { id: 'huy', code: 'NV-003', name: 'Lê Quốc Huy', active: false },
     ],
     fingerprints: [{ slot: 12, userId: 'an', deviceId }, { slot: 13, userId: 'linh', deviceId }],
-    permissions: [{ userId: 'an', doorId, allow: true }, { userId: 'linh', doorId, allow: true }],
-    schedules: [{ userId: 'an', doorId, days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' }],
-    temporary: [],
     events: [
       { id: 'seed1', actor: 'Nguyễn Minh An', doorId, at: at(2), result: 'GRANTED', reason: 'ACCESS_GRANTED' },
       { id: 'seed2', actor: 'Chưa xác định', doorId, at: at(13), result: 'DENIED', reason: 'UNKNOWN_FINGERPRINT' },

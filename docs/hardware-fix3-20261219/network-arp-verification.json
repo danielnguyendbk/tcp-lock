@@ -1,0 +1,10 @@
+{
+  "verify-full-backup-retry.log": true,
+  "verify-app.log": true,
+  "verify-prefix.log": true,
+  "verify-data-tail.log": true,
+  "provisioningUnchanged": true,
+  "appSha256": "562c9236f37dce66dfc54c91fdc76f306fdc4d7d5e4b4ddf103ea80373b7bc15",
+  "appBytes": 1108592,
+  "backup": "backups/esp32-before-net-arp-20261219-230321"
+}

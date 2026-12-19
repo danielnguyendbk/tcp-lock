@@ -1,42 +1,55 @@
-# Nghiệm thu TCP Lock
+# Nghiệm thu theo bản nghiệp vụ ngày 17/12/2026
 
-Kết quả SC dưới đây là kiểm thử M4 với Python Simulator, Mosquitto 2.0.22 và PostgreSQL 17.11 trên loopback; không phải kết quả của phần cứng Arduino. Sketch Arduino chính nằm ở `../firmware/esp32-arduino/` nhưng chưa được tích hợp hoặc nghiệm thu trên thiết bị. Xem [PROGRESS.md](PROGRESS.md) để biết phạm vi.
+Các báo cáo milestone và test của hợp đồng trước đã lưu theo lịch sử. Mã runtime và test chỉ dành cho quyền/lịch/cache cũ đã được gỡ. Bộ test hiện tại kiểm tra app.main, LocalLock và Simulator. Số ca trước lần dọn được ghi trong docs/history/PROGRESS_BEFORE_FINAL_REVIEW.md.
 
-| SC | Kịch bản | Bằng chứng kiểm tra ở Python M4 | Kết quả |
-|---|---|---|---|
-| SC-01 | Truy cập hợp lệ | Quét slot hợp lệ qua MQTT có GRANTED, log và chốt UNLOCKED, cửa vẫn CLOSED | PASS |
-| SC-02 | Ngoài lịch | Slot đúng và ngày ngoài lịch nhận DENIED/OUTSIDE_SCHEDULE | PASS |
-| SC-03 | Vân tay lạ | Slot null nhận DENIED/UNKNOWN_FINGERPRINT | PASS |
-| SC-04 | Sai liên tiếp | Ba lần sai liên tiếp tạo cảnh báo, buzzer mô phỏng và DEVICE_LOCKOUT | PASS |
-| SC-05 | Cửa mở lâu | OPEN vượt 20 giây tạo DOOR_LEFT_OPEN, telemetry CLOSED giải quyết cảnh báo | PASS |
-| SC-06 | Quyền tạm thời | GRANTED trong khoảng hiệu lực, DENIED/TEMP_ACCESS_EXPIRED sau hạn | PASS |
-| SC-07 | Mở khóa từ xa | ACK EXECUTED, audit REMOTE_UNLOCK_BY_ADMIN, telemetry mở chốt rồi tự khóa | PASS |
-| SC-08 | Thiết bị offline | Ngắt MQTT, vượt ngưỡng heartbeat test, API báo offline, lệnh từ xa bị từ chối và quét với cache hợp lệ thực thi tại thiết bị ảo | PASS |
-| SC-09 | Dual | Hai người khác nhau xác nhận, GRANTED ghi đủ hai ID | PASS |
-| SC-10 | Tự xác nhận | Lặp cùng người vẫn PENDING, chốt giữ LOCKED đến khi có người thứ hai | PASS |
-| SC-11 | Adaptive security | HIGH có điểm và sự kiện nguồn, chế độ chuyển ELEVATED | PASS |
-| SC-12 | Lockdown | Bật phong tỏa qua API, chặn quét và mở từ xa. Chrome xác nhận thay đổi tồn tại sau tải lại và có audit | PASS |
-| SC-13 | Đồng bộ sau mất mạng | Log SQLite còn sau khi khởi động lại simulator. Giả lập mất ACK khiến gửi lại. PostgreSQL giữ đúng một bản ghi và queue chỉ giảm sau ACK | PASS |
+## Phần mềm
 
-Các ca bổ sung đã chạy bao gồm timeout ACK, lệnh trùng, enrollment lỗi và slot trùng, MQTT từ chối anonymous và ghi ngoài ACL, WebSocket thiếu phiên hoặc sai origin, cache hết hạn/bị sửa, sai đồng hồ và queue đầy. Biên lịch, deny, user disabled và timeout dual được kiểm tra ở lớp policy. Cài đặt thiết bị, cảm biến sinh trắc học, buzzer vật lý, Wi-Fi thật và egress thuộc các mốc tích hợp phần cứng.
+| Nhóm | Lệnh | Bằng chứng |
+| --- | --- | --- |
+| Frontend | npm run lint, typecheck, test, build, build:api | Lint/type/build và 11 unit |
+| Trình duyệt demo | npm run test:ui | 5 Chrome desktop/mobile/PWA |
+| Trình duyệt tích hợp | npm run test:ui:api với môi trường test riêng | 3 Chrome HTTPS, backend/PostgreSQL/MQTT TLS/simulator |
+| Backend và MQTT | python3 tcp-lock-Infra/scripts/test-local.py | PostgreSQL thật và Mosquitto thật trên loopback |
+| PIN TLS | python3 tcp-lock-Infra/scripts/test-local.py --tls-ca PATH --mqtt-port 18889 tests/test_local_first.py | Đổi PIN mở cửa/Admin, sai PIN Admin, bí mật không có trong snapshot/audit |
+| Simulator | ../tcp-lock-Backend/.venv/bin/pytest -q trong tcp-lock-Simulator | Core mới và hồi quy offline trước đây |
+| Firmware | idf.py build trong image ghim | Build ESP32 và kiểm kích thước partition |
 
-## Kiểm thử Enrollment tích hợp
+Để chạy backend test, mở postgres-test/mosquitto-test của tcp-lock-Infra/compose.yaml với .env. Script không in bí mật. Ca TLS yêu cầu broker test có certificate SAN loopback và credential SIM-TEST. Browser test yêu cầu Admin test, TCP_LOCK_DOOR_ID, simulator đã ghép và TEST_DATABASE_URL ở loopback 55434/tcp_lock_test.
 
-- `test-m4.ps1` chạy pytest với PostgreSQL, Mosquitto thật và Python Simulator. Các ca enrollment mới kiểm tra lấy mẫu mô phỏng kéo dài hơn 5 giây, heartbeat trong khi đợi, timeout hai giai đoạn, receipt sai phiên, replay, slot có mẫu, sensor unavailable, vô hiệu hóa user và mất kết quả/reconnect. Kiểm mapping và audit qua DB hoặc API.
-- `firmware/esp32-arduino/integrated/tests/integration_test.cpp` chạy code parse deadline, kiểm ACK và journal C++ dùng chung với ứng viên. Bao gồm mô phỏng reboot trước ghi, trong lúc ghi và sau khi lưu, sai phiên/ID và lỗi commit.
-- Nghiệm thu trên board cần kiểm phiên bản AS608 có ReadIndexTable, checksum và địa chỉ thực, quy trình hai lần lấy mẫu/nhấc ngón, ranh giới timeout và mạng mất trước/sau Store. Kiểm UART bất thường, quyền trước mapping, heartbeat/reed/Exit/auto-lock/cảnh báo trong enrollment, số mẫu AS608 và trạng thái slot cách ly. Kết quả host và simulator ghi riêng với kết quả hardware.
+## Đối chiếu 32 SC
 
-Mẫu cuối trên loopback đo **0,071 giây** từ quét đến quyết định Python, **0,454 giây** từ báo cảm biến đến WebSocket/API và **0,339 giây** từ nhấn gửi lệnh đến khi Chrome thấy ACK. Đây là ba mẫu của ba phép đo riêng. Chúng không đại diện cho độ trễ của thiết bị Arduino.
+| SC | Bằng chứng phần mềm hoặc công việc còn cần nghiệm thu |
+| --- | --- |
+| 01 | MQTT scan grant cục bộ + sync, unit simulator |
+| 02 | Unit Disabled cục bộ, reset chuỗi biometric |
+| 03–04 | Unit unknown/cooldown/risk, giới hạn PIN riêng |
+| 05 | Logic held-open firmware/simulator. Còn ca đo đủ 300 giây trên board |
+| 06 | Unit slot mất mapping không tăng chuỗi unmatched |
+| 07 | MQTT command remote, actuator simulator và audit |
+| 08 | Unit đồng hồ tiến 31 ngày và reboot. Còn thử 24 giờ liên tục thực tế |
+| 09–10 | Unit dual offline hai người, cùng người, reboot hủy pending |
+| 11 | Unit rule HIGH nâng ELEVATED và evidence |
+| 12 | Unit/MQTT LOCKDOWN, Exit grant, Admin hạ mode |
+| 13 | MQTT reconnect, xóa local thắng snapshot web, chống trùng |
+| 14–15 | DoorFsm và logic simulator giữ reed guard. Cần đo servo/reed thật |
+| 16 | Unit recognized Disabled reset biometric |
+| 17 | Unit không giờ, log đầy/ghi log lỗi vẫn grant, verifier hỏng từ chối PIN |
+| 18–20 | Validator dải giá trị, code chụp deadline theo chu kỳ. Cần đo các chu kỳ trên board |
+| 21 | MQTT từ chối web offline và stale revision |
+| 22–23 | Unit setup không web, user và enroll mô phỏng cục bộ |
+| 24 | Unit delete lỗi sensor vẫn thu hồi qua reboot, MQTT delete/reconnect |
+| 25–26 | Unit PIN đổi/giới hạn riêng/reboot, hai loại không trùng |
+| 27 | Chrome HTTPS tạo user/enroll/delete qua MQTT thật |
+| 28 | Chrome đổi PIN, MQTT TLS kiểm PIN cũ/mới và Admin hiện tại |
+| 29 | Unit reboot giữ mode/verifier/mapping/cooldown, hủy dual |
+| 30 | MQTT revision conflict, ID trùng không phát lại, receipt snapshot |
+| 31 | Unit vòng log hữu hạn/mất log, PIN cooldown và journal insert lỗi |
+| 32 | Unit Exit trong LOCKDOWN/cooldown. Còn nút Exit và egress vật lý |
 
-## Nghiệm thu firmware ESP32 Arduino · NOT RUN
+Các hàng mô tả phạm vi bằng chứng, không phải toàn bộ SC đã được nghiệm thu trên board. Cần thực hiện tất cả SC-01–32 trên firmware vừa build để chốt demo vật lý, ghi UTC/sequence, hash artifact, quan sát LCD/buzzer/sensor và số liệu latency.
 
-Sketch hiện có thao tác vân tay, keypad, reed switch, servo, LCD và buzzer cục bộ. Chưa có luồng tích hợp web/backend/MQTT. Các ca dưới đây đều cần chạy và ghi kết quả trên board, sensor và cơ cấu thực; chưa ca nào được xem là PASS từ kết quả Python Simulator.
+## Hồi quy ba lỗi ngày 19/12/2026
 
-| Hạng mục phần cứng | Trạng thái | Bằng chứng cần có |
-|---|---|---|
-| Build sketch với đúng board package và thư viện | NOT RUN | Lệnh build, phiên bản board package/thư viện và kết quả compile |
-| Nhận dạng và enrollment qua AS608 | NOT RUN | Đăng ký hai lần, nhận đúng ID, từ chối mẫu không khớp, kiểm tra mất nguồn |
-| Quyền và lịch truy cập | NOT IMPLEMENTED | Sketch chưa liên kết ID cảm biến với người dùng/quyền/lịch backend |
-| Servo, cảm biến cửa và tự khóa | NOT RUN | Thử cửa mở/đóng, không khóa khi cửa mở, tự khóa và kiểm tra cơ cấu thực |
-| Cảnh báo, log và đồng bộ web | NOT IMPLEMENTED | Sketch chưa gửi telemetry hoặc log tới backend |
-| Mất mạng/mất điện và egress | NOT RUN | Ghi kết quả trên phần cứng; lối thoát khẩn cấp phải độc lập với phần mềm |
+`test-web-local.py --tls-dir PATH` (Python trong virtualenv backend) chuẩn bị simulator tạm và tài khoản ngẫu nhiên trên DB test sạch, rồi chạy Chrome HTTPS qua API/MQTT TLS thật. Runner không xóa SIM-TEST có sẵn; cần stack test riêng. Bộ browser API hiện có 5 ca, bổ sung sai mật khẩu reauth không logout/không gửi command, Dual audit trước/sau trên mobile, timeout vẫn heartbeat và không apply/replay bản chỉnh sửa. Chạy ngoài runner sẽ skip riêng ca timeout vì thiếu điều khiển simulator; HTTP sẽ skip PIN. Kết quả và điều kiện lần chạy đủ 5/5 tại FIXES_20261219.md.
+
+Unit/host bổ sung tương thích audit cũ, audit OPERATING cũ, old/new SECURITY, từ chối trường bí mật, audit local/web qua reboot và firmware. Không backfill giá trị lịch sử thiếu old/new. Firmware thay đổi chỉ được nghiệm thu trên board sau nạp/bảo toàn dữ liệu theo quy trình hiện hành.

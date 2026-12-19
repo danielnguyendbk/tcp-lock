@@ -35,7 +35,7 @@ export function Logs({ data, service }: { data: Snapshot; service: AccessService
   const events = listEvents ? remote?.events ?? [] : data.events.filter(event =>
     (!filters.user || event.actor.toLocaleLowerCase('vi').includes(filters.user.trim().toLocaleLowerCase('vi'))) &&
     (!filters.result || event.result === filters.result) &&
-    (!filters.date || dateKey.format(new Date(event.at)) === filters.date) &&
+    (!filters.date || event.at && dateKey.format(new Date(event.at)) === filters.date) &&
     (!filters.door || event.doorId === filters.door),
   )
 

@@ -1,4 +1,5 @@
-import type { AccessService, Event, LogFilters, Mode, Person, Schedule, Snapshot } from '../types/access'
+import type { OperatingSettings } from '../types/access'
+import type { AccessService, Event, LogFilters, Mode, Person, Snapshot } from '../types/access'
 
 class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -112,29 +113,7 @@ export class ApiAccess implements AccessService {
 
   async savePerson({ id, code, name, active }: Person) {
     const known = this.snapshot?.people.some(person => person.id === id)
-    await this.request(known ? '/users/' + id : '/users', known ? 'PUT' : 'POST', { code, name, active })
-    await this.refresh()
-  }
-
-  async savePermission(userId: string, allow: boolean) {
-    await this.request(this.permissionPath(userId), 'PUT', { allow })
-    await this.refresh()
-  }
-
-  async removePermission(userId: string) {
-    await this.request(this.permissionPath(userId), 'DELETE')
-    await this.refresh()
-  }
-
-  async saveSchedule({ id, userId, days, start, end }: Schedule) {
-    const path = id ? '/schedules/' + id : this.permissionPath(userId) + '/schedules'
-    await this.request(path, id ? 'PUT' : 'POST', { days, start, end })
-    await this.refresh()
-  }
-
-  async removeSchedule(id: string) {
-    await this.request('/schedules/' + id, 'DELETE')
-    await this.refresh()
+    await this.change({ action: 'SAVE_USER', user: known ? id : null, name: name || code, active })
   }
 
   listEvents = (filters: LogFilters, offset: number, signal: AbortSignal) => {
@@ -152,36 +131,27 @@ export class ApiAccess implements AccessService {
     return '/doors/' + encodeURIComponent(doorId)
   }
 
-  private permissionPath(userId: string) {
-    return this.doorPath() + '/permissions/' + encodeURIComponent(userId)
-  }
-
-  async unlock() {
-    await this.request(this.doorPath() + '/commands/unlock', 'POST', { requestId: crypto.randomUUID() })
+  private async change(change: Record<string, unknown>) {
+    const data = this.snapshot
+    if (!data?.localFirst || !data.door.online || data.stale || !data.door.policyVersion)
+      throw new Error('Cần khóa đã khởi tạo và đang kết nối.')
+    await this.request(this.doorPath() + '/commands/local', 'POST', {
+      requestId: crypto.randomUUID(), expected_revision: data.door.policyVersion, change,
+    })
     await this.refresh()
   }
 
-  async enroll(userId: string, slot: number) {
-    await this.request(this.doorPath() + '/commands/enroll', 'POST', { requestId: crypto.randomUUID(), userId, fingerprintId: slot })
-    await this.refresh()
+  async unlock() { await this.change({ action: 'REMOTE_UNLOCK' }) }
+  async enroll(user: string | null, slot: number) { await this.change({ action: 'ENROLL', user, slot }) }
+  async deleteFingerprint(slot: number) {
+    const user = this.snapshot?.fingerprints.find(fp => fp.slot === slot)?.userId
+    await this.change({ action: 'DELETE_PRINT', user, slot })
   }
-  async saveTemporary(userId: string, start: string, end: string) {
-    await this.request(this.doorPath() + '/temporary-access', 'POST', { userId, start, end })
-    await this.refresh()
+  async changePin(pin_type: 'ADMIN' | 'UNLOCK', pin: string, current: string, password: string) {
+    if (location.protocol !== 'https:') throw new Error('Cần HTTPS để gửi PIN.')
+    await this.change({ action: 'PIN', pin_type, pin, current, password })
   }
-
-  async revokeTemporary(id: string) {
-    await this.request('/temporary-access/' + encodeURIComponent(id), 'DELETE')
-    await this.refresh()
-  }
-
-  async resolveAlert(id: string) {
-    await this.request('/alerts/' + encodeURIComponent(id) + '/resolve', 'POST')
-    await this.refresh()
-  }
-
-  async setSecurity(mode: Mode, dual: boolean) {
-    await this.request(this.doorPath() + '/security', 'PUT', { mode, dual })
-    await this.refresh()
-  }
+  async resolveAlert(alert: string) { await this.change({ action: 'RESOLVE', alert }) }
+  async saveOperating(settings: OperatingSettings) { await this.change({ action: 'OPERATING', settings }) }
+  async setSecurity(mode: Mode, dual: boolean) { await this.change({ action: 'SECURITY', mode, dual }) }
 }

@@ -1,0 +1,7 @@
+{
+  "connack": "Success",
+  "authenticated": true,
+  "received_connack": true,
+  "verification": "same paho tls_set API as existing backend; CA and hostname checked",
+  "publishedMessages": 0
+}

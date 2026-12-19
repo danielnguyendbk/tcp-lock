@@ -1,9 +1,10 @@
+import { OperatingForm } from './components/OperatingForm'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
-  Activity, ArrowDownToLine, Bell, CalendarDays, ChevronRight, ClipboardList,
+  Activity, ArrowDownToLine, Bell, ChevronRight, ClipboardList,
   DoorClosed, Fingerprint, FlaskConical, History, House, KeyRound, LockKeyhole,
-  Settings, Shield, Timer, UserRound, Users, Wifi,
+  Settings, Shield, UserRound, Users, Wifi,
 } from 'lucide-react'
 import { MockAccess } from './mocks/access'
 import { Badge, Form, Heading, Notice } from './components/ui'
@@ -13,7 +14,7 @@ import { Logs } from './pages/Logs'
 import { ApiAccess } from './services/api-access'
 import type { AccessService, Snapshot } from './types/access'
 
-const api = import.meta.env.MODE === 'api' ? new ApiAccess() : null
+const api = import.meta.env.MODE === 'demo' ? null : new ApiAccess()
 const simulator = api ? null : new MockAccess()
 const service: AccessService = api ?? simulator!
 const nav = [
@@ -22,9 +23,7 @@ const nav = [
   { to: '/devices', label: 'Thiết bị', icon: Wifi },
   { to: '/users', label: 'Người dùng', icon: Users },
   { to: '/fingerprints', label: 'Vân tay', icon: Fingerprint },
-  { to: '/permissions', label: 'Phân quyền', icon: KeyRound },
-  { to: '/schedules', label: 'Lịch truy cập', icon: CalendarDays },
-  { to: '/temporary-access', label: 'Quyền tạm thời', icon: Timer },
+  { to: '/pins', label: 'Mã PIN', icon: KeyRound },
   { to: '/logs', label: 'Nhật ký', icon: History },
   { to: '/alerts', label: 'Cảnh báo', icon: Bell },
   { to: '/security', label: 'Bảo mật', icon: Shield },
@@ -132,12 +131,12 @@ export function App() {
   if (location.pathname === '/login') return <Navigate to={location.state?.returnTo ?? '/'} replace />
   if (!data) return null
 
-  const mobileNav = [nav[0], nav[2], nav[8], nav[12]]
+  const mobileNav = nav.filter(item => ['/', '/devices', '/logs', '/settings'].includes(item.to))
   return <div className="shell">
     <a href="#main" className="skip">Đến nội dung chính</a>
     <aside className="sidebar"><Brand /><nav aria-label="Điều hướng chính">
       {nav.filter(item => simulator || item.to !== '/simulator').map(({ to, label, icon: Icon }, index) => <div key={to}>
-        {(index === 0 || index === 3 || index === 8 || index === 12) && <p className="nav-group">{({ 0: 'Vận hành', 3: 'Truy cập', 8: 'Giám sát', 12: 'Hệ thống' })[index]}</p>}
+        {(index === 0 || index === 3 || index === 6 || index === 10) && <p className="nav-group">{({ 0: 'Vận hành', 3: 'Truy cập', 6: 'Giám sát', 10: 'Hệ thống' })[index]}</p>}
         <NavLink to={to} end={to === '/'}><Icon size={17} aria-hidden />{label}</NavLink>
       </div>)}
     </nav></aside>
@@ -157,14 +156,16 @@ export function App() {
       <main id="main" className="content" tabIndex={-1}>
         {!browserOnline && <Notice>Trình duyệt ngoại tuyến. Thao tác với thiết bị đang tạm dừng.</Notice>}
         {api && browserOnline && data.stale && <Notice>Đang kết nối lại cập nhật thiết bị. Dữ liệu hiển thị có thể đã cũ.</Notice>}
+        {api && !data.localFirst && <Notice>Chờ khóa gửi dữ liệu theo phiên bản nghiệp vụ mới. Thao tác web cần firmware tương thích.</Notice>}
+        {data.change && <Notice>{({ PENDING: 'Đang chờ khóa xác nhận', ACCEPTED: 'Khóa đang xử lý', EXECUTED: 'Khóa đã áp dụng thay đổi', FAILED: 'Thay đổi thất bại', DENIED: 'Yêu cầu bị từ chối', TIMEOUT: 'Chưa xác nhận được kết quả' })[data.change.status]}{data.change.reason && ' · ' + data.change.reason}</Notice>}
         <Routes>
           <Route index element={<Dashboard data={data} service={service} now={now} live={Boolean(api)} stale={Boolean(api) && (!browserOnline || data.stale)} />} />
           <Route path="/doors" element={<Doors data={data} />} />
           <Route path="/doors/:id" element={<DoorDetail data={data} now={now} stale={Boolean(api) && (!browserOnline || data.stale)} />} />
           <Route path="/logs" element={<Logs data={data} service={service} />} />
-          {nav.slice(2).filter(item => item.to !== '/settings' && item.to !== '/logs' && (simulator || item.to !== '/simulator')).map(item => <Route key={item.to} path={item.to} element={<Modules key={item.to} page={item.to.slice(1)} data={data} service={service} simulator={simulator} now={now} browserOnline={browserOnline} />} />)}
-          <Route path="/settings" element={<><Heading title="Tài khoản" description={api ? 'Phiên quản trị đang hoạt động' : 'Phiên trải nghiệm trên trình duyệt này'} />
-            <div className="panel form"><h2>{api?.username() ?? 'Quản trị viên mẫu'}</h2><p>Múi giờ hiển thị và lịch truy cập · Asia/Ho_Chi_Minh</p><p>Cài PWA qua menu trình duyệt khi trình duyệt hỗ trợ.</p><Link className="text-link" to="/audit">Nhật ký kiểm toán <ChevronRight size={16} aria-hidden /></Link><Form submit={signOut} label={api ? 'Đăng xuất' : 'Thoát phiên mô phỏng'}>{null}</Form></div></>} />
+          {nav.slice(2).filter(item => item.to !== '/settings' && item.to !== '/logs' && (simulator || item.to !== '/simulator')).map(item => <Route key={item.to} path={item.to} element={<Modules key={item.to + String(data.door.policyVersion)} page={item.to.slice(1)} data={data} service={service} simulator={simulator} now={now} browserOnline={browserOnline} />} />)}
+          <Route path="/settings" element={<><OperatingForm data={data} service={service} online={browserOnline && data.door.online && !data.stale && Boolean(simulator || data.localFirst && data.door.policyVersion)} /><Heading title="Tài khoản" description={api ? 'Phiên quản trị đang hoạt động' : 'Phiên trải nghiệm trên trình duyệt này'} />
+            <div className="panel form"><h2>{api?.username() ?? 'Quản trị viên mẫu'}</h2><p>Múi giờ hiển thị · Asia/Ho_Chi_Minh</p><p>Cài PWA qua menu trình duyệt khi trình duyệt hỗ trợ.</p><Link className="text-link" to="/audit">Nhật ký kiểm toán <ChevronRight size={16} aria-hidden /></Link><Form submit={signOut} label={api ? 'Đăng xuất' : 'Thoát phiên mô phỏng'}>{null}</Form></div></>} />
           <Route path="*" element={<><Heading title="Không tìm thấy trang" /><Link className="secondary" to="/">Về tổng quan</Link></>} />
         </Routes>
       </main>

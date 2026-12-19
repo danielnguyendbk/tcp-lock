@@ -1,9 +1,10 @@
-import type { AccessService, Alert, Command, Event, Mode, Outcome, Person, Schedule, Snapshot } from '../types/access'
-import { clock } from '../services/time'
+import type { AccessService, Alert, Command, Event, Mode, Outcome, Person, Snapshot } from '../types/access'
+import { defaultOperating, type OperatingSettings } from '../types/access'
 import { fixtures } from './fixtures'
 
 export class MockAccess implements AccessService {
-  private state = fixtures(Date.now())
+  private state: Snapshot = { ...fixtures(Date.now()), operating: { settings: { ...defaultOperating }, revision: 1, applied: true } }
+  private seenOpen = false
   private listeners = new Set<() => void>()
   private actuator: Snapshot['door']['actuator'] = 'LOCKED'
   private relock?: ReturnType<typeof setTimeout>
@@ -71,8 +72,10 @@ export class MockAccess implements AccessService {
     if (position === 'OPEN') {
       this.doorAlert = setTimeout(() => {
         if (this.state.door.online) this.alert('Cửa mở quá lâu', 'DOOR_LEFT_OPEN')
-      }, 20_000)
+      }, this.state.operating!.settings.door_open_alarm_seconds * 1000)
+      if (this.actuator === 'UNLOCKED') { this.seenOpen = true; clearTimeout(this.relock) }
     } else {
+      if (this.actuator === 'UNLOCKED' && this.seenOpen) this.scheduleLock(1500)
       this.patch({ alerts: this.state.alerts.map(alert => alert.reason === 'DOOR_LEFT_OPEN' ? { ...alert, resolved: true } : alert) })
     }
   }
@@ -80,6 +83,7 @@ export class MockAccess implements AccessService {
   private remoteBlock() {
     const { door } = this.state
     if (!door.online) return 'DEVICE_OFFLINE'
+    if (door.cooldownUntil && Date.parse(door.cooldownUntil) > Date.now()) return 'DEVICE_LOCKOUT'
     if (door.mode === 'LOCKDOWN') return 'LOCKDOWN_ACTIVE'
     if (door.dual || door.mode === 'ELEVATED') return 'SECOND_APPROVER_REQUIRED'
     return undefined
@@ -89,10 +93,22 @@ export class MockAccess implements AccessService {
     clearTimeout(this.relock)
     this.actuator = 'UNLOCKED'
     this.patch({ door: { ...this.state.door, actuator: this.actuator } })
+    this.seenOpen = this.state.door.position === 'OPEN'
+    if (!this.seenOpen) this.scheduleLock(this.state.operating!.settings.relock_if_not_open_seconds * 1000)
+  }
+
+  private scheduleLock(delay: number) {
+    clearTimeout(this.relock)
     this.relock = setTimeout(() => {
+      if (this.state.door.position === 'OPEN') return
       this.actuator = 'LOCKED'
       if (this.state.door.online) this.patch({ door: { ...this.state.door, actuator: this.actuator } })
-    }, 5_000)
+    }, delay)
+  }
+
+  saveOperating(settings: OperatingSettings) {
+    this.patch({ operating: { settings, revision: this.state.operating!.revision + 1, applied: this.state.door.online } })
+    this.audit('OPERATING_POLICY_CHANGED', JSON.stringify(settings))
   }
 
   private request(
@@ -124,6 +140,10 @@ export class MockAccess implements AccessService {
   }
 
   enroll(userId: string, slot: number) {
+    if (slot === 0) {
+      slot = 1
+      while (this.state.fingerprints.some(fp => fp.slot === slot)) slot += 1
+    }
     const validate = () => {
       const { door, people, fingerprints } = this.state
       if (!door.online) return 'DEVICE_OFFLINE'
@@ -139,37 +159,12 @@ export class MockAccess implements AccessService {
   }
 
   savePerson(person: Person) {
-    const code = person.code.trim().toUpperCase()
+    const code = person.code?.trim().toUpperCase() || person.id.replaceAll('-', '').toUpperCase()
     const name = person.name.trim()
-    if (!code || !name) throw new Error('Nhập mã và họ tên người dùng.')
+    if (!name) throw new Error('Nhập họ tên người dùng.')
     if (this.state.people.some(item => item.code === code && item.id !== person.id)) throw new Error('Mã người dùng đã tồn tại.')
-    this.patch({ people: [...this.state.people.filter(item => item.id !== person.id), { ...person, code, name }].sort((a, b) => a.code.localeCompare(b.code)) })
+    this.patch({ people: [...this.state.people.filter(item => item.id !== person.id), { ...person, code, name }].sort((a, b) => a.name.localeCompare(b.name)) })
     this.audit('LƯU NGƯỜI DÙNG', name)
-  }
-
-  savePermission(userId: string, allow: boolean) {
-    if (!this.state.people.some(person => person.id === userId)) throw new Error('Chọn người dùng hiện có.')
-    this.patch({ permissions: [...this.state.permissions.filter(item => item.userId !== userId), { userId, doorId: this.state.door.id, allow }] })
-    this.audit(allow ? 'CẤP QUYỀN' : 'TỪ CHỐI QUYỀN', userId)
-  }
-
-  saveSchedule(schedule: Schedule) {
-    if (!this.state.permissions.some(item => item.userId === schedule.userId && item.doorId === schedule.doorId && item.allow)) throw new Error('Người dùng cần có quyền vào cửa.')
-    if (!schedule.days.length || !schedule.start || schedule.start >= schedule.end) throw new Error('Chọn ngày và nhập giờ kết thúc sau giờ bắt đầu.')
-    this.patch({ schedules: [...this.state.schedules.filter(item => item.userId !== schedule.userId), schedule] })
-    this.audit('LƯU LỊCH TRUY CẬP', schedule.userId)
-  }
-
-  saveTemporary(userId: string, start: string, end: string) {
-    if (!this.state.people.some(person => person.id === userId && person.active) || !this.state.fingerprints.some(fp => fp.userId === userId)) throw new Error('Chọn người dùng đang hoạt động và có vân tay.')
-    if (!Number.isFinite(Date.parse(start)) || !(Date.parse(start) < Date.parse(end))) throw new Error('Thời điểm hết hạn phải sau lúc bắt đầu.')
-    this.patch({ temporary: [...this.state.temporary, { id: crypto.randomUUID(), userId, start, end, revoked: false }] })
-    this.audit('CẤP QUYỀN TẠM THỜI', userId)
-  }
-
-  revokeTemporary(id: string) {
-    this.patch({ temporary: this.state.temporary.map(grant => grant.id === id ? { ...grant, revoked: true } : grant) })
-    this.audit('THU HỒI QUYỀN TẠM THỜI', id)
   }
 
   resolveAlert(id: string) {
@@ -185,19 +180,11 @@ export class MockAccess implements AccessService {
   }
 
   private scanBlock(person: Person | undefined, now: number) {
-    const { door, permissions, schedules, temporary } = this.state
+    const { door } = this.state
+    if (door.cooldownUntil && Date.parse(door.cooldownUntil) > now) return 'DEVICE_LOCKOUT'
     if (door.mode === 'LOCKDOWN') return 'LOCKDOWN_ACTIVE'
     if (!person) return 'UNKNOWN_FINGERPRINT'
     if (!person.active) return 'USER_DISABLED'
-    const permission = permissions.find(item => item.userId === person.id)
-    if (permission?.allow === false) return 'NO_PERMISSION'
-    const grants = temporary.filter(item => item.userId === person.id && !item.revoked)
-    if (door.mode === 'NORMAL' && grants.some(item => Date.parse(item.start) <= now && now <= Date.parse(item.end))) return undefined
-    if (!permission?.allow) return grants.some(item => now > Date.parse(item.end)) ? 'TEMP_ACCESS_EXPIRED' : 'NO_PERMISSION'
-    const rules = schedules.filter(item => item.userId === person.id)
-    const day = new Date(now + 7 * 3_600_000).getUTCDay()
-    const time = clock.format(now)
-    if (rules.length && !rules.some(rule => rule.days.includes(day) && rule.start <= time && time < rule.end)) return 'OUTSIDE_SCHEDULE'
     return undefined
   }
 
@@ -206,25 +193,33 @@ export class MockAccess implements AccessService {
     if (!door.online) return
     const now = Date.now()
     const person = people.find(item => item.id === fingerprints.find(fp => fp.deviceId === door.deviceId && fp.slot === slot)?.userId)
+    if (slot > 0) this.failures = []
     const deny = this.scanBlock(person, now)
     if (deny || !person) {
       this.event(person?.name ?? 'Chưa xác định', 'DENIED', deny ?? 'UNKNOWN_FINGERPRINT')
-      this.failures = [...this.failures.filter(at => now - at < 60_000), now]
-      if (this.failures.length >= 3) this.alert('Nhiều lần quét không hợp lệ', 'MULTIPLE_FAILED_ATTEMPTS')
+      if (slot === 0 && deny !== 'DEVICE_LOCKOUT') {
+        this.failures.push(now)
+        if (this.failures.length === 5) this.alert('Nhiều lần quét không hợp lệ', 'MULTIPLE_FAILED_ATTEMPTS')
+        const settings = this.state.operating!.settings
+        if (settings.failed_scan_lockout_threshold && this.failures.length >= settings.failed_scan_lockout_threshold) {
+          this.patch({ door: { ...door, cooldownUntil: new Date(now + settings.failed_scan_cooldown_seconds * 1000).toISOString() } })
+          this.failures = []
+        }
+      }
       return
     }
     let actor = person.name
     if (door.dual || door.mode === 'ELEVATED') {
       const first = approval && people.find(item => item.id === approval.userId)
       if (!approval || approval.expiry <= now || !first || this.scanBlock(first, now)) {
-        const pending = { userId: person.id, expiry: now + 30_000 }
+        const pending = { userId: person.id, expiry: now + this.state.operating!.settings.dual_approval_window_seconds * 1000 }
         this.patch({ approval: pending })
         this.event(actor, 'PENDING', 'SECOND_APPROVER_REQUIRED')
         setTimeout(() => {
           if (this.state.approval !== pending) return
           this.patch({ approval: undefined })
           this.event(actor, 'DENIED', 'DUAL_APPROVAL_TIMEOUT')
-        }, 30_000)
+        }, this.state.operating!.settings.dual_approval_window_seconds * 1000)
         return
       }
       if (first.id === person.id) {
