@@ -1,0 +1,20 @@
+{
+	auto_https off
+}
+
+:{$PORT:8080} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:18080
+	}
+
+	handle {
+		root * /app/web
+		@nocache path / /index.html /sw.js /registerSW.js /manifest.webmanifest
+		header @nocache Cache-Control "no-store"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
