@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: tcp-lock
+    runtime: docker
+    branch: main
+    plan: free
+    dockerfilePath: ./tcp-lock-Infra/deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_TIMEZONE
+        value: Asia/Ho_Chi_Minh
+      - key: TCP_LOCK_MQTT_ENABLED
+        value: "1"
+      - key: TCP_LOCK_MQTT_PORT
+        value: "8883"
+      - key: TCP_LOCK_MQTT_CA_FILE
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: TCP_LOCK_MQTT_DEVICE_ID
+        value: ESP32-001
+      - key: TCP_LOCK_PACKET_SKEW
+        value: "5"
+      - key: DATABASE_URL
+        sync: false
+      - key: TCP_LOCK_MQTT_HOST
+        sync: false
+      - key: TCP_LOCK_MQTT_BACKEND_PASSWORD
+        sync: false
+      - key: TCP_LOCK_MQTT_POLICY_KEY
+        sync: false
+

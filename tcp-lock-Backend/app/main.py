@@ -67,7 +67,7 @@ def create_app() -> FastAPI:
     async def validation_error(_request: Request, _error: RequestValidationError):
         return JSONResponse({"detail": "Dữ liệu gửi lên không hợp lệ."}, status_code=422)
 
-    @app.get("/api/health")
+    @app.api_route("/api/health", methods=["GET", "HEAD"])
     def health(db: Db):
         db.execute(text("SELECT 1"))
         return {"status": "ok"}
