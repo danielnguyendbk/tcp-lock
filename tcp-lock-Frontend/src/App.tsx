@@ -102,31 +102,53 @@ export function App() {
 
   if (!(api ? data : signedIn)) {
     if (location.pathname !== '/login') return <Navigate to="/login" replace state={{ returnTo: location.pathname }} />
-    return <main className="login"><div className="login-card panel"><Brand />
-      <Badge tone="blue">{api ? 'Quản trị hệ thống' : 'Môi trường mô phỏng'}</Badge>
-      <h1>Kiểm soát ra vào</h1>
-      {api ? <>
-        {sessionError && <><p role="alert">Không tải được phiên. {sessionError}</p><button className="secondary" onClick={() => {
-          setSessionError('')
-          setLoadingSession(true)
-          setSessionAttempt(sessionAttempt + 1)
-        }}>Kết nối lại</button></>}
-        <Form label="Đăng nhập" submit={async fields => {
-          await api.login(String(fields.get('username')), String(fields.get('password')))
-          setSessionError('')
-        }}>
-          <label>Tên đăng nhập<input name="username" autoComplete="username" required maxLength={64} /></label>
-          <label>Mật khẩu<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
-        </Form>
-      </> : <>
-        <p>Trải nghiệm bảng điều khiển với thiết bị và tài khoản mẫu.</p>
-        <button className="primary" onClick={() => {
-          sessionStorage.setItem('tcp-lock-demo', '1')
-          setSignedIn(true)
-          simulator?.setOnline(navigator.onLine)
-        }}>Vào với vai trò quản trị viên mẫu <ChevronRight size={18} aria-hidden /></button>
-      </>}
-    </div></main>
+    return <main className="login">
+      <div className="login-shell">
+        <section className="login-aside" aria-hidden="true">
+          <Brand />
+          <div className="login-pitch">
+            <span className="login-eyebrow"><Shield size={14} aria-hidden /> Hệ thống IoT bảo mật</span>
+            <h2>Quản lý ra vào vân tay tập trung</h2>
+            <p>Theo dõi cảm biến cửa, trạng thái chốt, phân quyền theo lịch và nhật ký kiểm toán theo thời gian thực.</p>
+          </div>
+          <ul className="login-features">
+            <li><Fingerprint size={17} aria-hidden /><span>Chỉ lưu ID vân tay theo thiết bị, không lưu mẫu ảnh</span></li>
+            <li><Wifi size={17} aria-hidden /><span>Kết nối MQTT 5/TLS, xác thực từng thiết bị riêng</span></li>
+            <li><History size={17} aria-hidden /><span>Kiểm toán đầy đủ mọi thay đổi và lệnh mở từ xa</span></li>
+          </ul>
+        </section>
+        <div className="login-card">
+          <Brand />
+          <Badge tone="blue">{api ? 'Quản trị hệ thống' : 'Môi trường mô phỏng'}</Badge>
+          <h1>Đăng nhập</h1>
+          <p>{api ? 'Sử dụng tài khoản quản trị để điều khiển và giám sát cửa.' : 'Trải nghiệm bảng điều khiển với thiết bị và tài khoản mẫu.'}</p>
+          {api ? <>
+            {sessionError && <><p className="form-error" role="alert">Không tải được phiên. {sessionError}</p><button className="secondary" onClick={() => {
+              setSessionError('')
+              setLoadingSession(true)
+              setSessionAttempt(sessionAttempt + 1)
+            }}>Kết nối lại</button></>}
+            <Form label="Đăng nhập" submit={async fields => {
+              await api.login(String(fields.get('username')), String(fields.get('password')))
+              setSessionError('')
+            }}>
+              <label>Tên đăng nhập<input name="username" autoComplete="username" placeholder="vd. admin" required maxLength={64} /></label>
+              <label>Mật khẩu<input name="password" type="password" autoComplete="current-password" placeholder="Nhập mật khẩu quản trị" required maxLength={256} /></label>
+            </Form>
+          </> : <>
+            <button className="primary" onClick={() => {
+              sessionStorage.setItem('tcp-lock-demo', '1')
+              setSignedIn(true)
+              simulator?.setOnline(navigator.onLine)
+            }}>Vào với vai trò quản trị viên mẫu <ChevronRight size={18} aria-hidden /></button>
+          </>}
+          <div className="login-foot">
+            <span>TCP Lock · Kiểm soát ra vào</span>
+            <span>Asia/Ho_Chi_Minh</span>
+          </div>
+        </div>
+      </div>
+    </main>
   }
 
   if (location.pathname === '/login') return <Navigate to={location.state?.returnTo ?? '/'} replace />

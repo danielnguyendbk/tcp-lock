@@ -48,7 +48,7 @@ export function Dashboard({ data, service, now, detail = false, live = false, st
       action={<Link className="secondary" to={detail ? '/doors' : live ? '/devices' : '/simulator'}>{detail ? <DoorClosed size={17} aria-hidden /> : <Wifi size={17} aria-hidden />}{detail ? 'Danh sách cửa' : live ? 'Xem thiết bị' : 'Bộ mô phỏng'}</Link>} />
     <div className="dashboard-grid">
       <div className="dashboard-flow">
-        <section className="lock-card" aria-labelledby="door-name">
+        <section className={'lock-card ' + (!online ? 'state-offline' : door.mode === 'LOCKDOWN' ? 'state-lockdown' : locked ? 'state-locked' : 'state-unlocked')} aria-labelledby="door-name">
           <div className="lock-top"><div><h2 id="door-name">{door.name}</h2><p><MapPin size={15} aria-hidden /> {door.location}</p></div>
             <span className={'connection ' + (online ? 'online' : 'offline')}>{online ? <Wifi size={15} aria-hidden /> : <WifiOff size={15} aria-hidden />}{online ? 'Trực tuyến' : stale && door.lastSeen ? 'Dữ liệu cũ' : door.lastSeen ? 'Ngoại tuyến' : 'Chưa nhận telemetry'}</span>
           </div>
@@ -65,9 +65,9 @@ export function Dashboard({ data, service, now, detail = false, live = false, st
         {!online && door.lastSeen && <Notice>Dữ liệu cũ từ lần kết nối gần nhất.</Notice>}
         {approval && <Notice>Chờ người thứ hai xác nhận · {Math.max(0, Math.ceil((approval.expiry - now) / 1000))} giây</Notice>}
         <div className="status-grid">
-          <div className="panel status-tile"><span className="tile-icon"><DoorIcon size={20} aria-hidden /></span><div><small>Cảm biến cửa</small><strong>{!door.position ? 'Chưa có dữ liệu' : closed ? 'Đã đóng' : 'Đang mở'}</strong>{!online && door.lastSeen && <small>Dữ liệu cũ</small>}</div></div>
-          <div className="panel status-tile"><span className="tile-icon"><LockIcon size={20} aria-hidden /></span><div><small>Trạng thái chốt</small><strong>{!door.actuator ? 'Chưa có dữ liệu' : locked ? 'Đã khóa' : 'Đã mở khóa'}</strong>{!online && door.lastSeen && <small>Dữ liệu cũ</small>}</div></div>
-          <Link to="/security" className="panel status-tile"><span className="tile-icon"><Shield size={20} aria-hidden /></span><div><small>Bảo mật</small><strong>{door.mode ? ({ NORMAL: 'Bình thường', ELEVATED: 'Tăng cường', LOCKDOWN: 'Phong tỏa' })[door.mode] : 'Chưa áp dụng'}</strong></div></Link>
+          <div className="panel status-tile"><span className={'tile-icon ' + (!door.position ? '' : closed ? 'good' : 'warn')}><DoorIcon size={20} aria-hidden /></span><div><small>Cảm biến cửa</small><strong>{!door.position ? 'Chưa có dữ liệu' : closed ? 'Đã đóng' : 'Đang mở'}</strong>{!online && door.lastSeen && <small>Dữ liệu cũ</small>}</div></div>
+          <div className="panel status-tile"><span className={'tile-icon ' + (!door.actuator ? '' : locked ? 'good' : 'warn')}><LockIcon size={20} aria-hidden /></span><div><small>Trạng thái chốt</small><strong>{!door.actuator ? 'Chưa có dữ liệu' : locked ? 'Đã khóa' : 'Đã mở khóa'}</strong>{!online && door.lastSeen && <small>Dữ liệu cũ</small>}</div></div>
+          <Link to="/security" className="panel status-tile"><span className={'tile-icon ' + (door.mode === 'LOCKDOWN' ? 'bad' : door.mode === 'ELEVATED' ? 'warn' : door.mode === 'NORMAL' ? 'good' : '')}><Shield size={20} aria-hidden /></span><div><small>Bảo mật</small><strong>{door.mode ? ({ NORMAL: 'Bình thường', ELEVATED: 'Tăng cường', LOCKDOWN: 'Phong tỏa' })[door.mode] : 'Chưa áp dụng'}</strong></div></Link>
         </div>
         <section className="panel shortcuts"><h2>Quản lý truy cập</h2><div className="shortcut-grid">{shortcuts.map(([to, label, Icon]) => <Link key={to} to={to}><span className="tile-icon"><Icon size={21} aria-hidden /></span>{label}</Link>)}</div></section>
       </div>
